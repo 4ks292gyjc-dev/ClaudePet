@@ -123,6 +123,7 @@ func run(openSettings bool) {
 	registerClass("ClaudePetLayer", syscall.NewCallback(layerProc), CS_DBLCLKS, 0)
 	registerClass("ClaudePetChat", syscall.NewCallback(chatProc), 0, 6)
 	registerClass("ClaudePetSettings", syscall.NewCallback(settingsProc), 0, 6)
+	registerClass("ClaudePetGuide", syscall.NewCallback(guideProc), 0, 6)
 
 	p := &Pet{dir: 1, speed: 60, lastTime: time.Now()}
 	pet = p
@@ -154,6 +155,11 @@ func run(openSettings bool) {
 	trayIcon(0) // NIM_ADD
 	if openSettings {
 		showSettings()
+	}
+	// 처음 실행이면 가이드 위치를 알려 주고 설정 파일을 만들어 둠
+	if firstRun {
+		p.say(line("firstRun", ""), 400)
+		settings.save()
 	}
 
 	var m MSG
@@ -328,6 +334,7 @@ func showMenu() {
 		add(5, ui("sleep"))
 	}
 	pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
+	add(10, "📖 "+ui("guide"))
 	add(6, ui("settings"))
 	add(9, ui("checkUpdates"))
 	pAppendMenuW.Call(m, MF_STRING|1, 0, ptr(u16(strings.ReplaceAll(ui("version"), "%@", version)))) // MF_GRAYED
@@ -369,6 +376,8 @@ func showMenu() {
 		installUpdate()
 	case 9:
 		checkUpdate(true)
+	case 10:
+		showGuide()
 	}
 }
 
@@ -505,7 +514,7 @@ func showSettings() {
 		setHwnd = 0
 	}
 	k := dpiK
-	w, h := int(420*k), int(470*k)
+	w, h := int(420*k), int(515*k)
 	setHwnd, _, _ = pCreateWindowExW.Call(WS_EX_TOPMOST, ptr(u16("ClaudePetSettings")), ptr(u16(ui("settingsTitle"))),
 		WS_CAPTION|WS_SYSMENU, uintptr(int(pet.screenW)/2-w/2), uintptr(int(pet.screenH)/2-h/2), uintptr(w), uintptr(h), 0, 0, hinst, 0)
 
@@ -568,6 +577,8 @@ func showSettings() {
 	y += 10
 	child("BUTTON", ui("installHooks"), WS_TABSTOP, 0, 16, y, 230, 30, setHwnd, 301)
 	child("STATIC", "", 0, 0, 256, y+6, 150, 24, setHwnd, 302)
+	y += 40
+	child("BUTTON", "📖 "+ui("guide"), WS_TABSTOP, 0, 16, y, 230, 30, setHwnd, 303)
 	pShowWindow.Call(setHwnd, SW_SHOW)
 	pSetForegroundWindow.Call(setHwnd)
 }
@@ -617,6 +628,9 @@ func settingsProc(hwnd, msg, wp, lp uintptr) uintptr {
 			settings.save()
 			pet.applySettings()
 			return 0
+		case id == 303 && code == 0:
+			showGuide()
+			return 0
 		case id == 301 && code == 0:
 			msg := ui("hooksDone")
 			if err := editHooks(true); err != nil {
@@ -634,6 +648,48 @@ func settingsProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case WM_CLOSE:
 		pDestroyWindow.Call(hwnd)
 		setHwnd = 0
+		return 0
+	}
+	r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)
+	return r
+}
+
+// MARK: 가이드 창
+var guideHwnd, guideEdit uintptr
+
+func showGuide() {
+	k := dpiK
+	w, h := int(520*k), int(600*k)
+	if guideHwnd != 0 {
+		pDestroyWindow.Call(guideHwnd)
+	}
+	guideHwnd, _, _ = pCreateWindowExW.Call(WS_EX_TOPMOST, ptr(u16("ClaudePetGuide")), ptr(u16(ui("guideTitle"))),
+		WS_OVERLAPPEDWINDOW&^WS_MAXIMIZEBOX, uintptr(int(pet.screenW)/2-w/2), uintptr(int(pet.screenH)/2-h/2), uintptr(w), uintptr(h), 0, 0, hinst, 0)
+	// 자동 줄바꿈되는 읽기 전용 글 상자
+	guideEdit = child("EDIT", "", WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL, 0, 0, 0, 100, 100, guideHwnd, 20)
+	pSetWindowTextW.Call(guideEdit, ptr(u16(guideText())))
+	layoutGuide()
+	pShowWindow.Call(guideHwnd, SW_SHOW)
+	pSetForegroundWindow.Call(guideHwnd)
+}
+
+func layoutGuide() {
+	var r RECT
+	pGetClientRect.Call(guideHwnd, ptr(&r))
+	m := int(12 * dpiK)
+	pMoveWindow.Call(guideEdit, uintptr(m), uintptr(m), uintptr(int(r.Right)-2*m), uintptr(int(r.Bottom)-2*m), 1)
+}
+
+func guideProc(hwnd, msg, wp, lp uintptr) uintptr {
+	switch msg {
+	case WM_SIZE:
+		if guideEdit != 0 && hwnd == guideHwnd {
+			layoutGuide()
+		}
+		return 0
+	case WM_CLOSE:
+		pDestroyWindow.Call(hwnd)
+		guideHwnd, guideEdit = 0, 0
 		return 0
 	}
 	r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)

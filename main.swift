@@ -41,6 +41,7 @@ struct Settings: Codable {
         try? enc.encode(self).write(to: settingsFile)
     }
 }
+let firstRun = !FileManager.default.fileExists(atPath: settingsFile.path)
 var settings = Settings.load()
 
 let colors: [String: NSColor] = [
@@ -373,6 +374,9 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.orderFrontRegardless()
         applySettings()
         if CommandLine.arguments.contains("--settings") { openSettings() }
+        if CommandLine.arguments.contains("--guide") { openGuide() }
+        // 처음 실행이면 가이드 위치를 알려 주고 설정 파일을 만들어 둠
+        if firstRun { say(line("firstRun"), 400); settings.save() }
 
         // 업데이트 확인: 시작 15초 뒤, 그 후 6시간마다
         updater.pet = self
@@ -456,7 +460,8 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(ui("explore"), #selector(menuExplore))
         add(act == .sleep ? ui("wake") : ui("sleep"), #selector(menuSleep))
         menu.addItem(.separator())
-        add(ui("settings"), #selector(openSettings))
+        add("📖 " + ui("guide"), #selector(openGuide))
+        add(ui("settings"), #selector(openSettingsMenu))
         add(ui("checkUpdates"), #selector(checkUpdates))
         let ver = NSMenuItem(title: ui("version").replacingOccurrences(of: "%@", with: appVersion), action: nil, keyEquivalent: "")
         ver.isEnabled = false
@@ -467,8 +472,13 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func installUpdate() { updater.install() }
     @objc func checkUpdates() { updater.check(manual: true) }
 
-    @objc func openSettings() {
+    @objc func openGuide() { openSettings(guide: true) }
+    @objc func openSettingsMenu() { openSettings(guide: false) }
+    func openSettings() { openSettings(guide: false) }
+
+    func openSettings(guide: Bool) {
         if settingsWindow == nil { settingsWindow = SettingsWindow(pet: self) }
+        settingsWindow?.showGuide = guide
         settingsWindow?.rebuild()
         settingsWindow?.center()
         settingsWindow?.makeKeyAndOrderFront(nil)
@@ -1366,6 +1376,7 @@ final class SettingsWindow: NSWindow {
         let grid = NSGridView(views: rows)
         grid.column(at: 0).xPlacement = .trailing
         grid.rowSpacing = 10; grid.columnSpacing = 12
+        grid.setContentHuggingPriority(.required, for: .horizontal)  // 탭 안에서 오른쪽으로 늘어나지 않게
 
         let checks = NSStackView(views: [
             check(ui("followCursor"), settings.followCursor, tag: 0),
@@ -1383,8 +1394,59 @@ final class SettingsWindow: NSWindow {
         let stack = NSStackView(views: [grid, checks, hooksRow])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 18
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
-        contentView = stack
-        setContentSize(stack.fittingSize)
+
+        // [설정 | 가이드] 탭
+        let size = NSSize(width: max(480, stack.fittingSize.width), height: max(470, stack.fittingSize.height + 40))
+        let tabs = NSTabView(frame: NSRect(origin: .zero, size: size))
+        let settingsTab = NSTabViewItem(identifier: "settings")
+        settingsTab.label = ui("tabSettings")
+        settingsTab.view = stack
+        let guideTab = NSTabViewItem(identifier: "guide")
+        guideTab.label = ui("tabGuide")
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        let text = NSTextView(frame: NSRect(origin: .zero, size: size))
+        text.minSize = .zero
+        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        text.isVerticallyResizable = true; text.isHorizontallyResizable = false
+        text.textContainer?.widthTracksTextView = true
+        text.isEditable = false
+        text.drawsBackground = false
+        text.textContainerInset = NSSize(width: 16, height: 14)
+        text.autoresizingMask = [.width]
+        text.textStorage?.setAttributedString(guideText())
+        scroll.documentView = text
+        scroll.drawsBackground = false
+        text.scrollToBeginningOfDocument(nil)
+        guideTab.view = scroll
+        tabs.addTabViewItem(settingsTab)
+        tabs.addTabViewItem(guideTab)
+        if showGuide { tabs.selectTabViewItem(guideTab) }
+        contentView = tabs
+        setContentSize(size)
+    }
+
+    var showGuide = false
+
+    // lines.json 의 guide 를 제목 + 들여쓴 글머리표로. 다른 OS 전용 항목은 뺌.
+    func guideText() -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        let body = NSMutableParagraphStyle()
+        body.headIndent = 16; body.firstLineHeadIndent = 0; body.paragraphSpacing = 5
+        body.tabStops = [NSTextTab(textAlignment: .left, location: 16)]
+        body.lineBreakStrategy = .hangulWordPriority  // 한글을 단어 중간에서 자르지 않음
+        let head = NSMutableParagraphStyle()
+        head.paragraphSpacingBefore = 12; head.paragraphSpacing = 6
+        let sections = (langTable(settings.language)["guide"] ?? langTable("en")["guide"]) as? [[String: Any]] ?? []
+        for sec in sections {
+            out.append(NSAttributedString(string: "\(sec["title"] as? String ?? "")\n", attributes: [
+                .font: NSFont.boldSystemFont(ofSize: 15), .foregroundColor: NSColor.labelColor, .paragraphStyle: head]))
+            for item in sec["items"] as? [[String: String]] ?? [] where item["os"] == nil || item["os"] == "mac" {
+                out.append(NSAttributedString(string: "•\t\(item["text"] ?? "")\n", attributes: [
+                    .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor, .paragraphStyle: body]))
+            }
+        }
+        return out
     }
 
     func changed() { settings.save(); pet?.applySettings() }

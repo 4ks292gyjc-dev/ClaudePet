@@ -494,6 +494,9 @@
    "updateFailed": [
     "Update failed... try later?",
     "Couldn't update, sorry!"
+   ],
+   "firstRun": [
+    "Hi! Right-click me for the guide ♥"
    ]
   },
   "ui": {
@@ -543,8 +546,168 @@
    "gray": "Gray",
    "updateTo": "Update to %@",
    "checkUpdates": "Check for updates",
-   "version": "Version %@"
-  }
+   "version": "Version %@",
+   "guide": "Guide",
+   "tabSettings": "Settings",
+   "tabGuide": "Guide",
+   "guideTitle": "ClaudePet Guide"
+  },
+  "guide": [
+   {
+    "title": "👋 Meet your pet",
+    "items": [
+     {
+      "text": "A little pixel Claude lives on your screen. It walks along the tops of your windows, leaps between them, climbs their sides and sometimes hangs off an edge."
+     },
+     {
+      "text": "If a window it's standing on moves, it rides along. If the window closes, it falls — don't worry, it lands fine (usually)."
+     }
+    ]
+   },
+   {
+    "title": "🖱️ Touch and play",
+    "items": [
+     {
+      "text": "Click — open a chat with Claude."
+     },
+     {
+      "text": "Double-click — it does a backflip."
+     },
+     {
+      "text": "Drag — pick it up and carry it. Let go while moving fast to throw it. Shake it and it gets dizzy."
+     },
+     {
+      "text": "Rest the cursor on it — it likes being petted. Keep it there a while and it purrs."
+     },
+     {
+      "text": "Wiggle the cursor left and right near it — it pounces."
+     },
+     {
+      "text": "Right-click — open its menu."
+     }
+    ]
+   },
+   {
+    "title": "📋 The menu",
+    "items": [
+     {
+      "text": "Right-click the pet to open the menu."
+     },
+     {
+      "text": "You can also click the little pet icon in the menu bar (top right of the screen).",
+      "os": "mac"
+     },
+     {
+      "text": "You can also click the ClaudePet icon in the system tray (bottom right, next to the clock).",
+      "os": "win"
+     },
+     {
+      "text": "Chat — talk to Claude. Feed — drop a cookie; the pet runs over and eats it."
+     },
+     {
+      "text": "Dance, Go exploring, Sleep / Wake up — tell it what to do."
+     },
+     {
+      "text": "Guide, Settings, Check for updates, and Quit are at the bottom."
+     }
+    ]
+   },
+   {
+    "title": "👀 What it notices",
+    "items": [
+     {
+      "text": "Switching apps — it comments, and sometimes visits that app's window (it dances for music apps)."
+     },
+     {
+      "text": "New windows popping up, apps quitting, lots of clicking or scrolling."
+     },
+     {
+      "text": "Typing — it climbs onto the line you're typing in and comments on Enter, Backspace, copy, paste, undo, save and screenshots."
+     },
+     {
+      "text": "Typing reactions need permission: System Settings → Privacy & Security → Accessibility → turn on ClaudePet. Turn it on again after each update.",
+      "os": "mac"
+     },
+     {
+      "text": "No input for a while — it falls asleep. Move the mouse to wake it. At night it gets sleepy sooner."
+     }
+    ]
+   },
+   {
+    "title": "🤖 Claude Code",
+    "items": [
+     {
+      "text": "The pet can show what Claude Code is doing: “Thinking…” while it works, “Need you!” when it's waiting for you, and a happy jump when it's done."
+     },
+     {
+      "text": "To turn this on: Settings → Install Claude Code hooks. Claude Code sessions that were already open pick it up after a restart."
+     },
+     {
+      "text": "Chat needs Claude Code installed and logged in on this computer (the “claude” command)."
+     }
+    ]
+   },
+   {
+    "title": "⚙️ Settings",
+    "items": [
+     {
+      "text": "Language — English, 한국어 or 日本語. Speech and menus change right away."
+     },
+     {
+      "text": "Size — how big the pet is. Activity — Calm rests a lot, Hyper never sits still."
+     },
+     {
+      "text": "Gravity — how fast it falls. Talking — from Off to Chatty. Color — pick its color."
+     },
+     {
+      "text": "Checkboxes turn reactions on or off: watching the cursor, typing, apps and windows, Claude Code."
+     },
+     {
+      "text": "Start at login — the pet starts by itself when you sign in."
+     }
+    ]
+   },
+   {
+    "title": "⬆️ Updates",
+    "items": [
+     {
+      "text": "The pet checks for a new version every few hours. When there is one, it tells you and “Update to …” appears at the top of the menu."
+     },
+     {
+      "text": "Click it and the pet downloads, checks and installs the update, then comes back by itself."
+     },
+     {
+      "text": "Use “Check for updates” in the menu to check right now."
+     }
+    ]
+   },
+   {
+    "title": "🛠️ If something's wrong",
+    "items": [
+     {
+      "text": "Can't find the pet? Open the menu from the menu bar icon and choose Go exploring, or quit and open ClaudePet again.",
+      "os": "mac"
+     },
+     {
+      "text": "Can't find the pet? Open the menu from the tray icon and choose Go exploring, or quit and open ClaudePet again.",
+      "os": "win"
+     },
+     {
+      "text": "No typing reactions? Check the Accessibility permission above, then quit and reopen the pet.",
+      "os": "mac"
+     },
+     {
+      "text": "No Claude Code reactions? Install the hooks in Settings and restart Claude Code."
+     },
+     {
+      "text": "Chat says it can't run claude? Install Claude Code and log in once in a terminal."
+     },
+     {
+      "text": "To quit, use Quit in the menu. Your settings are kept in ~/.claude-pet."
+     }
+    ]
+   }
+  ]
  },
  "ko": {
   "lines": {
@@ -984,6 +1147,9 @@
    "updateFailed": [
     "업데이트 실패... 나중에 다시?",
     "업데이트를 못 했어"
+   ],
+   "firstRun": [
+    "안녕! 나를 오른쪽 클릭하면 가이드가 있어 ♥"
    ]
   },
   "ui": {
@@ -1033,8 +1199,168 @@
    "gray": "회색",
    "updateTo": "%@로 업데이트",
    "checkUpdates": "업데이트 확인",
-   "version": "버전 %@"
-  }
+   "version": "버전 %@",
+   "guide": "가이드",
+   "tabSettings": "설정",
+   "tabGuide": "가이드",
+   "guideTitle": "ClaudePet 사용 가이드"
+  },
+  "guide": [
+   {
+    "title": "👋 펫 소개",
+    "items": [
+     {
+      "text": "작은 픽셀 Claude가 화면에 살아요. 창 윗면을 걸어 다니고, 창 사이를 뛰어넘고, 창 옆면을 타고 오르내리고, 가끔 창 끝에 매달리기도 해요."
+     },
+     {
+      "text": "올라가 있는 창을 움직이면 같이 실려 가고, 창을 닫으면 떨어져요. 걱정 마세요, (대부분) 잘 착지해요."
+     }
+    ]
+   },
+   {
+    "title": "🖱️ 만지고 놀기",
+    "items": [
+     {
+      "text": "클릭 — Claude와 대화하는 창이 열려요."
+     },
+     {
+      "text": "더블클릭 — 공중제비를 해요."
+     },
+     {
+      "text": "드래그 — 잡아서 옮길 수 있어요. 빠르게 움직이다 놓으면 던져지고, 마구 흔들면 어지러워해요."
+     },
+     {
+      "text": "커서를 몸 위에 올려두기 — 쓰다듬는 거예요. 오래 두면 그르릉거려요."
+     },
+     {
+      "text": "근처에서 커서를 좌우로 흔들기 — 커서를 덮쳐요."
+     },
+     {
+      "text": "오른쪽 클릭 — 메뉴가 열려요."
+     }
+    ]
+   },
+   {
+    "title": "📋 메뉴",
+    "items": [
+     {
+      "text": "펫을 오른쪽 클릭하면 메뉴가 열려요."
+     },
+     {
+      "text": "화면 오른쪽 위 메뉴 막대의 작은 펫 아이콘을 눌러도 같은 메뉴가 나와요.",
+      "os": "mac"
+     },
+     {
+      "text": "화면 오른쪽 아래 시계 옆 트레이의 ClaudePet 아이콘을 눌러도 같은 메뉴가 나와요.",
+      "os": "win"
+     },
+     {
+      "text": "대화하기 — Claude와 이야기해요. 간식 주기 — 쿠키를 떨어뜨리면 펫이 달려가서 먹어요."
+     },
+     {
+      "text": "춤추기, 탐험 보내기, 재우기/깨우기 — 펫에게 할 일을 시켜요."
+     },
+     {
+      "text": "가이드, 설정, 업데이트 확인, 종료는 메뉴 아래쪽에 있어요."
+     }
+    ]
+   },
+   {
+    "title": "👀 펫이 알아채는 것",
+    "items": [
+     {
+      "text": "앱을 바꾸면 한마디 하고, 가끔 그 앱 창으로 놀러 가요. 음악 앱이면 춤을 춰요."
+     },
+     {
+      "text": "새 창이 뜨거나, 앱을 끄거나, 클릭·스크롤을 많이 해도 반응해요."
+     },
+     {
+      "text": "타이핑 — 입력 중인 줄 위로 올라가서 구경하고, Enter·지우기·복사·붙여넣기·되돌리기·저장·스크린샷에 반응해요."
+     },
+     {
+      "text": "타이핑 반응은 권한이 필요해요: 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용 → ClaudePet 켜기. 업데이트할 때마다 다시 켜 주세요.",
+      "os": "mac"
+     },
+     {
+      "text": "한동안 아무것도 안 하면 잠들어요. 마우스를 움직이면 깨요. 밤에는 더 빨리 졸려 해요."
+     }
+    ]
+   },
+   {
+    "title": "🤖 Claude Code 연동",
+    "items": [
+     {
+      "text": "Claude Code가 뭘 하는지 펫이 보여줘요. 일하는 중엔 “생각 중…”, 내 대답을 기다리면 “불러요!”, 끝나면 기뻐서 폴짝 뛰어요."
+     },
+     {
+      "text": "켜는 법: 설정 → Claude Code 훅 설치. 이미 열려 있던 Claude Code 세션은 다시 시작해야 적용돼요."
+     },
+     {
+      "text": "대화하기는 이 컴퓨터에 Claude Code가 설치되고 로그인돼 있어야 동작해요(“claude” 명령)."
+     }
+    ]
+   },
+   {
+    "title": "⚙️ 설정 설명",
+    "items": [
+     {
+      "text": "언어 — English, 한국어, 日本語. 바꾸면 대사와 메뉴가 바로 바뀌어요."
+     },
+     {
+      "text": "크기 — 펫의 크기예요. 활발함 — 얌전이면 많이 쉬고, 말썽꾸러기면 가만있질 않아요."
+     },
+     {
+      "text": "중력 — 떨어지는 속도예요. 말 빈도 — 끄기부터 수다쟁이까지. 색깔 — 펫의 색을 골라요."
+     },
+     {
+      "text": "체크박스로 반응을 켜고 끌 수 있어요: 커서 쳐다보기, 타이핑, 앱·창, Claude Code."
+     },
+     {
+      "text": "로그인 시 자동 실행 — 컴퓨터에 로그인하면 펫이 알아서 켜져요."
+     }
+    ]
+   },
+   {
+    "title": "⬆️ 업데이트",
+    "items": [
+     {
+      "text": "펫이 몇 시간마다 새 버전을 확인해요. 새 버전이 있으면 말로 알려주고, 메뉴 맨 위에 “… 로 업데이트”가 생겨요."
+     },
+     {
+      "text": "그걸 누르면 펫이 알아서 받고, 검사하고, 설치한 다음 다시 돌아와요."
+     },
+     {
+      "text": "지금 바로 확인하고 싶으면 메뉴의 “업데이트 확인”을 누르세요."
+     }
+    ]
+   },
+   {
+    "title": "🛠️ 문제가 있을 때",
+    "items": [
+     {
+      "text": "펫이 안 보여요 → 메뉴 막대 아이콘에서 메뉴를 열고 “탐험 보내기”를 누르거나, 종료했다가 다시 켜 보세요.",
+      "os": "mac"
+     },
+     {
+      "text": "펫이 안 보여요 → 트레이 아이콘에서 메뉴를 열고 “탐험 보내기”를 누르거나, 종료했다가 다시 켜 보세요.",
+      "os": "win"
+     },
+     {
+      "text": "타이핑에 반응을 안 해요 → 위의 손쉬운 사용 권한을 확인하고, 펫을 종료했다가 다시 켜 주세요.",
+      "os": "mac"
+     },
+     {
+      "text": "Claude Code에 반응을 안 해요 → 설정에서 훅을 설치하고 Claude Code를 다시 시작하세요."
+     },
+     {
+      "text": "대화창에 claude를 실행할 수 없다고 나와요 → Claude Code를 설치하고 터미널에서 한 번 로그인하세요."
+     },
+     {
+      "text": "끌 때는 메뉴의 “종료”를 쓰세요. 설정은 ~/.claude-pet 에 그대로 남아요."
+     }
+    ]
+   }
+  ]
  },
  "ja": {
   "lines": {
@@ -1386,6 +1712,9 @@
    ],
    "updateFailed": [
     "アップデート失敗... あとでまた?"
+   ],
+   "firstRun": [
+    "やあ! 右クリックでガイドが見られるよ ♥"
    ]
   },
   "ui": {
@@ -1435,7 +1764,167 @@
    "gray": "グレー",
    "updateTo": "%@ にアップデート",
    "checkUpdates": "アップデートを確認",
-   "version": "バージョン %@"
-  }
+   "version": "バージョン %@",
+   "guide": "ガイド",
+   "tabSettings": "設定",
+   "tabGuide": "ガイド",
+   "guideTitle": "ClaudePet ガイド"
+  },
+  "guide": [
+   {
+    "title": "👋 ペットについて",
+    "items": [
+     {
+      "text": "小さなピクセルの Claude が画面に住んでいます。ウィンドウの上を歩き、ウィンドウの間を飛び移り、側面をよじ登り、ときどき端にぶら下がります。"
+     },
+     {
+      "text": "乗っているウィンドウを動かすと一緒に移動し、閉じると落ちます。だいたい上手に着地します。"
+     }
+    ]
+   },
+   {
+    "title": "🖱️ さわって遊ぶ",
+    "items": [
+     {
+      "text": "クリック — Claude と話すウィンドウが開きます。"
+     },
+     {
+      "text": "ダブルクリック — 宙返りします。"
+     },
+     {
+      "text": "ドラッグ — つかんで運べます。速く動かして離すと投げられ、振り回すと目が回ります。"
+     },
+     {
+      "text": "カーソルを上に置く — なでなで。しばらく置くとごろごろ言います。"
+     },
+     {
+      "text": "近くでカーソルを左右に振る — とびかかります。"
+     },
+     {
+      "text": "右クリック — メニューが開きます。"
+     }
+    ]
+   },
+   {
+    "title": "📋 メニュー",
+    "items": [
+     {
+      "text": "ペットを右クリックするとメニューが開きます。"
+     },
+     {
+      "text": "画面右上のメニューバーにある小さなペットのアイコンからも開けます。",
+      "os": "mac"
+     },
+     {
+      "text": "画面右下、時計の横のトレイにある ClaudePet アイコンからも開けます。",
+      "os": "win"
+     },
+     {
+      "text": "話す — Claude と会話。おやつ — クッキーを落とすと走って食べに行きます。"
+     },
+     {
+      "text": "おどる・探検に行く・寝かせる/起こす — ペットにお願いできます。"
+     },
+     {
+      "text": "ガイド、設定、アップデートを確認、終了はメニューの下のほうにあります。"
+     }
+    ]
+   },
+   {
+    "title": "👀 ペットが気づくこと",
+    "items": [
+     {
+      "text": "アプリを切り替えるとひとこと言い、ときどきそのアプリの窓に遊びに行きます(音楽アプリなら踊ります)。"
+     },
+     {
+      "text": "新しい窓が開いたとき、アプリを終了したとき、クリックやスクロールが多いときにも反応します。"
+     },
+     {
+      "text": "タイピング — 入力中の行の上に乗って見物し、Enter・削除・コピー・ペースト・取り消し・保存・スクリーンショットに反応します。"
+     },
+     {
+      "text": "タイピングへの反応には許可が必要です: システム設定 → プライバシーとセキュリティ → アクセシビリティ → ClaudePet をオン。アップデートのたびにもう一度オンにしてください。",
+      "os": "mac"
+     },
+     {
+      "text": "しばらく操作がないと眠ります。マウスを動かすと起きます。夜は早めに眠くなります。"
+     }
+    ]
+   },
+   {
+    "title": "🤖 Claude Code 連携",
+    "items": [
+     {
+      "text": "Claude Code の様子を表示します: 作業中は「考え中…」、あなたの返事を待っているときは「呼んでるよ!」、終わるとうれしそうにジャンプします。"
+     },
+     {
+      "text": "オンにする方法: 設定 → Claude Code フックを設定。すでに開いている Claude Code セッションは再起動すると反映されます。"
+     },
+     {
+      "text": "「話す」はこのコンピュータに Claude Code がインストールされ、ログインしている必要があります(claude コマンド)。"
+     }
+    ]
+   },
+   {
+    "title": "⚙️ 設定の説明",
+    "items": [
+     {
+      "text": "言語 — English、한국어、日本語。すぐにセリフとメニューが変わります。"
+     },
+     {
+      "text": "サイズ — ペットの大きさ。元気さ — おとなしいはよく休み、わんぱくはじっとしていません。"
+     },
+     {
+      "text": "重力 — 落ちる速さ。おしゃべり — オフからおしゃべりまで。色 — ペットの色。"
+     },
+     {
+      "text": "チェックボックスで反応のオン/オフ: カーソルを見る、タイピング、アプリと窓、Claude Code。"
+     },
+     {
+      "text": "ログイン時に起動 — サインインすると自動でペットが起動します。"
+     }
+    ]
+   },
+   {
+    "title": "⬆️ アップデート",
+    "items": [
+     {
+      "text": "ペットは数時間ごとに新しいバージョンを確認します。あれば教えてくれて、メニューの一番上に「… にアップデート」が出ます。"
+     },
+     {
+      "text": "それを押すと、ダウンロード・確認・インストールをして自動で戻ってきます。"
+     },
+     {
+      "text": "今すぐ確認したいときはメニューの「アップデートを確認」を押してください。"
+     }
+    ]
+   },
+   {
+    "title": "🛠️ 困ったとき",
+    "items": [
+     {
+      "text": "ペットが見当たらない → メニューバーのアイコンからメニューを開いて「探検に行く」を選ぶか、終了してもう一度開いてください。",
+      "os": "mac"
+     },
+     {
+      "text": "ペットが見当たらない → トレイのアイコンからメニューを開いて「探検に行く」を選ぶか、終了してもう一度開いてください。",
+      "os": "win"
+     },
+     {
+      "text": "タイピングに反応しない → 上のアクセシビリティの許可を確認し、ペットを終了してもう一度開いてください。",
+      "os": "mac"
+     },
+     {
+      "text": "Claude Code に反応しない → 設定でフックを設定し、Claude Code を再起動してください。"
+     },
+     {
+      "text": "「claude を実行できない」と出る → Claude Code をインストールし、ターミナルで一度ログインしてください。"
+     },
+     {
+      "text": "終了はメニューの「終了」から。設定は ~/.claude-pet に残ります。"
+     }
+    ]
+   }
+  ]
  }
 }

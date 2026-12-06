@@ -17,6 +17,11 @@ Download the latest files from **Releases**.
 The pet checks for new releases every few hours and offers **Update** in its menu
 (right-click the pet, or the menu-bar / tray icon). Updates are checked against `SHA256SUMS.txt`.
 
+## Guide
+
+A full how-to (touch and play, menu, what it reacts to, Claude Code, settings, updates,
+troubleshooting) is built in: right-click the pet → Guide, or the Guide tab in Settings.
+
 ## Settings
 
 Right-click the pet → Settings: language (English / 한국어 / 日本語), size, activity, gravity,

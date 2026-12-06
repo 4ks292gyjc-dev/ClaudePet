@@ -46,6 +46,7 @@ type Settings struct {
 	LaunchAtLogin   bool    `json:"launchAtLogin"`
 }
 
+var firstRun = func() bool { _, err := os.Stat(settingsFile); return os.IsNotExist(err) }()
 var settings = loadSettings()
 
 func loadSettings() Settings {
@@ -80,9 +81,18 @@ func bodyColor() uint32 {
 }
 
 // MARK: 대사·문구
+type guideSection struct {
+	Title string `json:"title"`
+	Items []struct {
+		Text string `json:"text"`
+		OS   string `json:"os"`
+	} `json:"items"`
+}
+
 type langPack struct {
 	Lines map[string][]string `json:"lines"`
 	UI    map[string]string   `json:"ui"`
+	Guide []guideSection      `json:"guide"`
 }
 
 var languages [][2]string
@@ -117,6 +127,27 @@ func line(key string, arg string) string {
 		}
 	}
 	return strings.ReplaceAll(s, "%@", arg)
+}
+
+// 가이드 본문 (Mac 전용 항목은 뺌). EDIT 컨트롤용으로 \r\n 줄바꿈.
+func guideText() string {
+	g := packs[settings.Language].Guide
+	if len(g) == 0 {
+		g = packs["en"].Guide
+	}
+	var b strings.Builder
+	for i, sec := range g {
+		if i > 0 {
+			b.WriteString("\r\n")
+		}
+		b.WriteString(sec.Title + "\r\n")
+		for _, it := range sec.Items {
+			if it.OS == "" || it.OS == "win" {
+				b.WriteString("   •  " + it.Text + "\r\n")
+			}
+		}
+	}
+	return b.String()
 }
 
 func ui(key string) string {
