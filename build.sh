@@ -38,7 +38,11 @@ if [ -f "$SIGN_P12" ]; then
   security import "$SIGN_P12" -k "$KC" -P "$SIGN_P12_PASSWORD" -T /usr/bin/codesign >/dev/null
   security set-key-partition-list -S apple-tool:,apple: -s -k "$KPW" "$KC" >/dev/null
   CERT_SHA1="$(security find-certificate -c "ClaudePet Self-Signed" -Z "$KC" | awk '/SHA-1/{print $3}')"
-  codesign --force --keychain "$KC" -s "$CERT_SHA1" ClaudePet.app
+  # CI 의 codesign 은 검색 목록에 있는 키체인에서만 인증서를 찾음 → 서명하는 동안만 추가하고 원래대로 돌려놓음
+  ORIG_KCS="$(security list-keychains -d user | xargs)"
+  security list-keychains -d user -s "$KC" $ORIG_KCS
+  codesign --force --keychain "$KC" -s "$CERT_SHA1" ClaudePet.app || { security list-keychains -d user -s $ORIG_KCS; exit 1; }
+  security list-keychains -d user -s $ORIG_KCS
   security delete-keychain "$KC"
 else
   echo "warning: no signing certificate, using ad-hoc signature" >&2
