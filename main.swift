@@ -1150,6 +1150,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let fw = NSWindow(contentRect: NSRect(x: 0, y: 0, width: size, height: size), styleMask: .borderless, backing: .buffered, defer: false)
         fw.isOpaque = false; fw.backgroundColor = .clear; fw.hasShadow = false; fw.level = .floating
         fw.ignoresMouseEvents = true
+        fw.isReleasedWhenClosed = false  // close() 가 해제까지 하면 food 변수가 놓을 때 이중 해제로 앱이 죽음
         fw.contentView = FoodView(frame: NSRect(x: 0, y: 0, width: size, height: size))
         let fx = min(max(x + CGFloat.random(in: -300...300) * S, 40), screenCG.maxX - 40)
         food = (fw, fx, topLimit + 10, 0, nil)

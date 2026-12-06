@@ -1560,6 +1560,7 @@ func caretRect() (Win, bool) {
 func (p *Pet) feed() {
 	if p.food != nil {
 		pDestroyWindow.Call(p.food.surf.hwnd)
+		p.food.surf.free()
 	}
 	size := int(4 * p.U * 0.8)
 	hwnd := createLayered(size, size, true)
@@ -1623,6 +1624,7 @@ func (p *Pet) eatFood() {
 		return
 	}
 	pDestroyWindow.Call(p.food.surf.hwnd)
+	p.food.surf.free()
 	p.food = nil
 	p.act = actEat
 	p.actUntil = p.t + 90
