@@ -15,7 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: VERSION="${GITHUB_REF_NAME#v}" REPO="$GITHUB_REPOSITORY" ./build.sh
+        env:
+          # 매번 같은 인증서로 서명해야 업데이트 후에도 macOS 권한이 유지됨
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }}
+          SIGN_P12_PASSWORD: ${{ secrets.MAC_SIGN_P12_PASSWORD }}
+        run: |
+          echo "$MAC_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          SIGN_P12="$RUNNER_TEMP/signing.p12" VERSION="${GITHUB_REF_NAME#v}" REPO="$GITHUB_REPOSITORY" ./build.sh
+          codesign -d -r- ClaudePet.app 2>&1 | grep -q "certificate leaf" || { echo "::error::app is not signed with the ClaudePet certificate"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: mac

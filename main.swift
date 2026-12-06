@@ -25,6 +25,7 @@ struct Settings: Codable {
     var reactApps = true
     var claudeReactions = true
     var launchAtLogin = false
+    var axPrompted = false    // 손쉬운 사용 권한을 이미 한 번 물어봤는지
 
     static func load() -> Settings {
         // 파일에 없는 항목은 기본값으로 채움
@@ -405,8 +406,23 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // 마우스 이벤트는 권한 없이, 키보드는 접근성 권한이 있어야 들어옴
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in self?.onGlobalClick() }
         NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] e in self?.onScroll(e) }
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-        NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.onKey(e) }
+        // 손쉬운 사용 권한은 처음 한 번만 물어봄 (매번 뜨면 성가심). 이후엔 설정 창에서 상태를 보여줌.
+        if settings.reactTyping, !AXIsProcessTrusted(), !settings.axPrompted {
+            settings.axPrompted = true; settings.save()
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        }
+        startKeyMonitorWhenTrusted()
+    }
+
+    // 권한이 생기면 그때 키보드 감시를 시작 → 허용 후 펫을 다시 켤 필요 없음
+    var keyMonitor: Any?
+    func startKeyMonitorWhenTrusted() {
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            guard let self, AXIsProcessTrusted() else { return }
+            timer.invalidate()
+            self.keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.onKey(e) }
+            self.settingsWindow?.refreshAX()
+        }.fire()
     }
 
     func place() { window.setFrameOrigin(NSPoint(x: x - W / 2, y: mainH - y)) }
@@ -1391,7 +1407,13 @@ final class SettingsWindow: NSWindow {
         hookStatus = NSTextField(labelWithString: "")
         let hooksRow = NSStackView(views: [hooksBtn, hookStatus])
 
-        let stack = NSStackView(views: [grid, checks, hooksRow])
+        // 타이핑 반응 권한 상태 + 설정 열기 버튼
+        axLabel = NSTextField(labelWithString: "")
+        axButton = NSButton(title: ui("axOpen"), target: self, action: #selector(openAXSettings))
+        refreshAX()
+        let axRow = NSStackView(views: [axLabel, axButton])
+
+        let stack = NSStackView(views: [grid, checks, axRow, hooksRow])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 18
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
 
@@ -1476,6 +1498,19 @@ final class SettingsWindow: NSWindow {
         default: break
         }
         changed()
+    }
+
+    var axLabel = NSTextField(labelWithString: "")
+    var axButton = NSButton()
+
+    func refreshAX() {
+        let ok = AXIsProcessTrusted()
+        axLabel.stringValue = ok ? "✅ " + ui("axOk") : "⚠️ " + ui("axNeeded")
+        axButton.isHidden = ok
+    }
+
+    @objc func openAXSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     @objc func installHooksClicked() {

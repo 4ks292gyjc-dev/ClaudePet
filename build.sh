@@ -28,7 +28,22 @@ cat > ClaudePet.app/Contents/Info.plist <<EOF
   <key>LSUIElement</key><true/>
 </dict></plist>
 EOF
-codesign --force -s - ClaudePet.app
+# 서명: 항상 같은 자체 서명 인증서로 서명해야 macOS 가 업데이트 후에도 같은 앱으로 알아보고
+# 손쉬운 사용 권한을 유지함. 인증서가 없으면 ad-hoc (권한이 빌드마다 풀림).
+SIGN_P12="${SIGN_P12:-.signing/signing.p12}"
+if [ -f "$SIGN_P12" ]; then
+  SIGN_P12_PASSWORD="${SIGN_P12_PASSWORD:-$(cat .signing/p12.password 2>/dev/null)}"
+  KC="${TMPDIR:-/tmp}/claudepet-sign-$$.keychain-db"; KPW="$(openssl rand -hex 8)"
+  security create-keychain -p "$KPW" "$KC" && security unlock-keychain -p "$KPW" "$KC"
+  security import "$SIGN_P12" -k "$KC" -P "$SIGN_P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$KPW" "$KC" >/dev/null
+  CERT_SHA1="$(security find-certificate -c "ClaudePet Self-Signed" -Z "$KC" | awk '/SHA-1/{print $3}')"
+  codesign --force --keychain "$KC" -s "$CERT_SHA1" ClaudePet.app
+  security delete-keychain "$KC"
+else
+  echo "warning: no signing certificate, using ad-hoc signature" >&2
+  codesign --force -s - ClaudePet.app
+fi
 
 # 패키징
 mkdir -p dist

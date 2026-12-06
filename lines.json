@@ -550,7 +550,10 @@
    "guide": "Guide",
    "tabSettings": "Settings",
    "tabGuide": "Guide",
-   "guideTitle": "ClaudePet Guide"
+   "guideTitle": "ClaudePet Guide",
+   "axOk": "Typing reactions are allowed",
+   "axNeeded": "Typing reactions need Accessibility permission",
+   "axOpen": "Open permission settings"
   },
   "guide": [
    {
@@ -625,7 +628,7 @@
       "text": "Typing — it climbs onto the line you're typing in and comments on Enter, Backspace, copy, paste, undo, save and screenshots."
      },
      {
-      "text": "Typing reactions need permission: System Settings → Privacy & Security → Accessibility → turn on ClaudePet. Turn it on again after each update.",
+      "text": "Typing reactions need permission: System Settings → Privacy & Security → Accessibility (inside Privacy & Security, not the Accessibility item in the sidebar) → turn on ClaudePet. You only need to do this once — Settings shows whether it's on and has a button that opens the right page.",
       "os": "mac"
      },
      {
@@ -693,7 +696,7 @@
       "os": "win"
      },
      {
-      "text": "No typing reactions? Check the Accessibility permission above, then quit and reopen the pet.",
+      "text": "No typing reactions? Settings shows whether the permission is on. If ClaudePet looks on but it still doesn't react, remove ClaudePet from the list with −, then add it again with +.",
       "os": "mac"
      },
      {
@@ -1203,7 +1206,10 @@
    "guide": "가이드",
    "tabSettings": "설정",
    "tabGuide": "가이드",
-   "guideTitle": "ClaudePet 사용 가이드"
+   "guideTitle": "ClaudePet 사용 가이드",
+   "axOk": "타이핑 반응 권한이 허용됐어요",
+   "axNeeded": "타이핑 반응에는 손쉬운 사용 권한이 필요해요",
+   "axOpen": "권한 설정 열기"
   },
   "guide": [
    {
@@ -1278,7 +1284,7 @@
       "text": "타이핑 — 입력 중인 줄 위로 올라가서 구경하고, Enter·지우기·복사·붙여넣기·되돌리기·저장·스크린샷에 반응해요."
      },
      {
-      "text": "타이핑 반응은 권한이 필요해요: 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용 → ClaudePet 켜기. 업데이트할 때마다 다시 켜 주세요.",
+      "text": "타이핑 반응은 권한이 필요해요: 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용(사이드바의 “손쉬운 사용”이 아니라 개인정보 보호 및 보안 안에 있는 것) → ClaudePet 켜기. 한 번만 켜 두면 돼요. 설정 창에서 켜져 있는지 확인할 수 있고, 버튼을 누르면 바로 그 화면이 열려요.",
       "os": "mac"
      },
      {
@@ -1346,7 +1352,7 @@
       "os": "win"
      },
      {
-      "text": "타이핑에 반응을 안 해요 → 위의 손쉬운 사용 권한을 확인하고, 펫을 종료했다가 다시 켜 주세요.",
+      "text": "타이핑에 반응을 안 해요 → 설정 창에서 권한이 켜져 있는지 확인하세요. 켜져 있는데도 반응이 없으면 목록에서 ClaudePet을 −로 지우고 +로 다시 추가하세요.",
       "os": "mac"
      },
      {
@@ -1768,7 +1774,10 @@
    "guide": "ガイド",
    "tabSettings": "設定",
    "tabGuide": "ガイド",
-   "guideTitle": "ClaudePet ガイド"
+   "guideTitle": "ClaudePet ガイド",
+   "axOk": "タイピングへの反応は許可済みです",
+   "axNeeded": "タイピングへの反応にはアクセシビリティの許可が必要です",
+   "axOpen": "許可の設定を開く"
   },
   "guide": [
    {
@@ -1843,7 +1852,7 @@
       "text": "タイピング — 入力中の行の上に乗って見物し、Enter・削除・コピー・ペースト・取り消し・保存・スクリーンショットに反応します。"
      },
      {
-      "text": "タイピングへの反応には許可が必要です: システム設定 → プライバシーとセキュリティ → アクセシビリティ → ClaudePet をオン。アップデートのたびにもう一度オンにしてください。",
+      "text": "タイピングへの反応には許可が必要です: システム設定 → プライバシーとセキュリティ → アクセシビリティ(サイドバーの「アクセシビリティ」ではなく、プライバシーとセキュリティの中)→ ClaudePet をオン。一度オンにすれば大丈夫です。設定画面で状態を確認でき、ボタンからその画面を開けます。",
       "os": "mac"
      },
      {
@@ -1911,7 +1920,7 @@
       "os": "win"
      },
      {
-      "text": "タイピングに反応しない → 上のアクセシビリティの許可を確認し、ペットを終了してもう一度開いてください。",
+      "text": "タイピングに反応しない → 設定画面で許可の状態を確認してください。オンなのに反応しないときは、一覧から ClaudePet を − で削除し、+ で追加し直してください。",
       "os": "mac"
      },
      {

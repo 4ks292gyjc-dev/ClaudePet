@@ -3,3 +3,4 @@ dist/
 windows/lines.json
 .DS_Store
 .claude/settings.local.json
+.signing/
