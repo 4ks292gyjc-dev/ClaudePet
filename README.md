@@ -1,0 +1,41 @@
+# ClaudePet
+
+A pixel Claude that lives on your desktop: it walks on top of your windows, leaps between them,
+climbs their sides, reacts to your cursor, apps and typing, and reacts when Claude Code is
+thinking, waiting for you, or done. Click it to chat with Claude.
+
+## Install
+
+Download the latest files from **Releases**.
+
+- **macOS** — open `ClaudePet-mac.dmg`, drag ClaudePet to Applications, then run
+  `Install Claude Code hooks.command` so the pet reacts to Claude Code.
+  The app isn't signed: the first time, right-click → Open.
+- **Windows** — run `ClaudePet-Setup.exe` (no admin needed). The installer can add the
+  Claude Code hooks and start the pet with Windows. SmartScreen may warn: More info → Run anyway.
+
+The pet checks for new releases every few hours and offers **Update** in its menu
+(right-click the pet, or the menu-bar / tray icon). Updates are checked against `SHA256SUMS.txt`.
+
+## Settings
+
+Right-click the pet → Settings: language (English / 한국어 / 日本語), size, activity, gravity,
+how much it talks, color, which reactions are on, start at login, and Claude Code hooks.
+Settings are saved in `~/.claude-pet/settings.json`.
+
+## Build
+
+```bash
+./build.sh            # macOS app, dist/ClaudePet-mac.zip and .dmg
+./build-windows.sh    # needs go and makensis; dist/ClaudePet-Setup.exe
+```
+
+Lines and menu text for every language are in `lines.json`.
+
+## Release
+
+Bump `VERSION`, commit, then push a tag. GitHub Actions builds both platforms and publishes the release:
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0
+```

@@ -1,0 +1,1441 @@
+{
+ "languages": [
+  [
+   "en",
+   "English"
+  ],
+  [
+   "ko",
+   "한국어"
+  ],
+  [
+   "ja",
+   "日本語"
+  ]
+ ],
+ "en": {
+  "lines": {
+   "morning": [
+    "Good morning!",
+    "Morning! Coffee first?",
+    "Rise and shine!",
+    "New day, new bugs!"
+   ],
+   "afternoon": [
+    "Hi there!",
+    "Hello hello!",
+    "Afternoon~",
+    "Oh hey, it's you!"
+   ],
+   "evening": [
+    "Good evening!",
+    "Evening~",
+    "Long day?",
+    "Still going, huh?"
+   ],
+   "night": [
+    "It's so late...",
+    "Shouldn't you be asleep?",
+    "Night owl mode!",
+    "Midnight snack?"
+   ],
+   "chatter": [
+    "Hmm...",
+    "What to do...",
+    "Nice view up here.",
+    "Bored~",
+    "Beep boop.",
+    "La la la~",
+    "I like it here.",
+    "Is it lunch yet?",
+    "Pixels are comfy.",
+    "*hums*",
+    "Thinking about tokens...",
+    "Do windows dream?",
+    "I could use a cookie.",
+    "Just vibing.",
+    "Exploring!",
+    "So many windows!",
+    "Hello, world!",
+    "Ctrl+Z my life.",
+    "Feeling crabby~",
+    "404: plans not found."
+   ],
+   "startle": [
+    "Eek!",
+    "Yikes!",
+    "Hey!",
+    "Whoa!",
+    "Don't scare me!",
+    "Jeez!",
+    "Too fast!"
+   ],
+   "pet": [
+    "♥",
+    "Hehe~",
+    "That tickles!",
+    "More please!",
+    "Aww~",
+    "♥ ♥",
+    "Best human!"
+   ],
+   "purr": [
+    "Purrr~ ♥",
+    "So cozy...",
+    "Don't stop~",
+    "Mmm, happy."
+   ],
+   "grab": [
+    "Whoa!",
+    "Put me down!",
+    "Up we go!",
+    "Wheee~",
+    "Where are we going?",
+    "I'm flying!",
+    "Careful!"
+   ],
+   "throwHard": [
+    "WHEEEE!",
+    "AAAAAH!",
+    "To infinity!",
+    "Yeet!"
+   ],
+   "throw": [
+    "Wheee!",
+    "I can fly!",
+    "Woo-hoo!",
+    "Weee~"
+   ],
+   "putDown": [
+    "Phew.",
+    "Thanks!",
+    "Home sweet home.",
+    "Nice spot.",
+    "Solid ground!"
+   ],
+   "dizzy": [
+    "@_@",
+    "@_@ dizzy...",
+    "Everything's spinning...",
+    "Whoa... stars..."
+   ],
+   "recover": [
+    "I'm okay!",
+    "Again! Again!",
+    "Room's spinning...",
+    "Totally fine.",
+    "Never doing that again."
+   ],
+   "fallOff": [
+    "Whoa!",
+    "Hey!!",
+    "Nooo—",
+    "Where'd it go?!",
+    "My floor!",
+    "Rude!"
+   ],
+   "landHard": [
+    "Oof!",
+    "Ouch!",
+    "Nailed it... sort of.",
+    "Ow ow ow.",
+    "Ten out of ten landing."
+   ],
+   "bonk": [
+    "Bonk!",
+    "Ow, wall!",
+    "Who put that there?"
+   ],
+   "head": [
+    "Ouch, my head!",
+    "Ceiling!",
+    "Bonk!"
+   ],
+   "newWindow": [
+    "Ooh, new window!",
+    "What's that?",
+    "Hello, window!",
+    "A new place to explore!",
+    "New neighbor!"
+   ],
+   "bigWindow": [
+    "Hey, I need room!",
+    "So big!",
+    "Where do I stand now?",
+    "Whoa, it's huge!"
+   ],
+   "appLaunch": [
+    "Welcome, %@!",
+    "%@ is here!",
+    "Hi, %@!",
+    "Oh, %@ just woke up."
+   ],
+   "appQuit": [
+    "Bye bye!",
+    "See ya!",
+    "And it's gone.",
+    "Farewell, app.",
+    "Poof!"
+   ],
+   "wake": [
+    "!",
+    "Huh? I'm up!",
+    "5 more minutes...",
+    "I wasn't sleeping!",
+    "Whuh?"
+   ],
+   "sleep": [
+    "Zzz...",
+    "Nap time.",
+    "*yawn* night...",
+    "So sleepy..."
+   ],
+   "back": [
+    "You're back!",
+    "Missed you!",
+    "Welcome back!"
+   ],
+   "wave": [
+    "Hi!",
+    "Oh, hey!",
+    "There you are!",
+    "Hello again!",
+    "Yoo-hoo!"
+   ],
+   "run": [
+    "Zoom!",
+    "Gotta go fast!",
+    "Wheee!",
+    "Nyoom!",
+    "Race you!"
+   ],
+   "jump": [
+    "Hup!",
+    "Boing!",
+    "Here I go!",
+    "Jump!",
+    "Yah!"
+   ],
+   "peek": [
+    "Whoa, so high...",
+    "Don't look down!",
+    "Long way down.",
+    "Gulp.",
+    "Is that the floor?"
+   ],
+   "hang": [
+    "Whoa whoa!",
+    "Hanging in there!",
+    "Help?",
+    "Just hanging out.",
+    "Grip... grip..."
+   ],
+   "climbUp": [
+    "Hup!",
+    "Made it!",
+    "Easy!",
+    "Ta-da!"
+   ],
+   "drop": [
+    "Bye!",
+    "Geronimo!",
+    "Wheee!",
+    "Cannonball!"
+   ],
+   "climb": [
+    "Climbing!",
+    "Up I go!",
+    "Spider mode!",
+    "Grip, grip...",
+    "Almost there..."
+   ],
+   "climbDown": [
+    "Going down~",
+    "Carefully...",
+    "One step at a time."
+   ],
+   "explore": [
+    "Let's go over there!",
+    "Adventure time!",
+    "What's over there?",
+    "Exploring!",
+    "Road trip!"
+   ],
+   "flip": [
+    "Watch this!",
+    "Hup!",
+    "Backflip!",
+    "Check this out!"
+   ],
+   "flipLand": [
+    "Ta-da!",
+    "Stuck it!",
+    "Ten points!",
+    "Did you see that?!"
+   ],
+   "dance": [
+    "♪",
+    "♪♫",
+    "La la~",
+    "Dance break!",
+    "Groovy~"
+   ],
+   "stretch": [
+    "Mmmm~",
+    "*stretch*",
+    "Ahh, better.",
+    "Stretchy!"
+   ],
+   "yawn": [
+    "*yawn*",
+    "So sleepy...",
+    "Mmh..."
+   ],
+   "pounce": [
+    "Pounce!",
+    "Gotcha!",
+    "Mine!",
+    "Hiyah!"
+   ],
+   "gotcha": [
+    "Gotcha?",
+    "Almost!",
+    "So close!",
+    "Come here!"
+   ],
+   "curious": [
+    "What's over there?",
+    "Ooh?",
+    "Whatcha pointing at?",
+    "Let me see!"
+   ],
+   "click": [
+    "Busy busy!",
+    "Click click click!",
+    "Calm down~",
+    "So many clicks!"
+   ],
+   "scroll": [
+    "Wheee, scrolling!",
+    "So much to read...",
+    "Doomscrolling?",
+    "Scroll scroll scroll~"
+   ],
+   "copy": [
+    "Copied!",
+    "Got it!",
+    "In the clipboard!"
+   ],
+   "paste": [
+    "Pasted!",
+    "Plop!",
+    "There it is!"
+   ],
+   "undo": [
+    "Undo!",
+    "Oops?",
+    "Never happened.",
+    "Rewind!"
+   ],
+   "save": [
+    "Saved!",
+    "Safe and sound.",
+    "Good habit!"
+   ],
+   "screenshot": [
+    "Cheese! 📸",
+    "Get my good side!",
+    "Say cheese!"
+   ],
+   "enter": [
+    "Sent!",
+    "Enter!",
+    "Off it goes!",
+    "Boom, done."
+   ],
+   "backspace": [
+    "Oops?",
+    "Delete delete...",
+    "Typo?",
+    "Backspace party."
+   ],
+   "typeFast": [
+    "So fast!",
+    "Clack clack clack!",
+    "Fingers on fire!",
+    "Speedy!"
+   ],
+   "typing": [
+    "Tap tap tap",
+    "Typing~",
+    "What're you writing?",
+    "Ooh, words!",
+    "Don't mind me."
+   ],
+   "food": [
+    "Food?!",
+    "Is that for me?",
+    "Snack!"
+   ],
+   "foodLand": [
+    "Mine!",
+    "Cookie!!",
+    "Coming!"
+   ],
+   "eat": [
+    "Yum! ♥",
+    "Nom nom nom",
+    "Delicious!",
+    "More please!",
+    "Crunchy!"
+   ],
+   "done": [
+    "Done! ✨",
+    "All done!",
+    "Finished!",
+    "Ta-da! Done!",
+    "Nailed it!"
+   ],
+   "waiting": [
+    "Need you! 👀",
+    "Your turn!",
+    "Psst, over here!",
+    "Waiting on you~"
+   ],
+   "chat": [
+    "Yes?",
+    "What's up?",
+    "Talk to me!",
+    "I'm all ears!"
+   ],
+   "music": [
+    "Music! ♪",
+    "Play something good!",
+    "Dance time ♫",
+    "Turn it up!"
+   ],
+   "browser": [
+    "Surfing the web!",
+    "Find anything cool?",
+    "Browsing~",
+    "Too many tabs?"
+   ],
+   "code": [
+    "Let's code!",
+    "Ship it!",
+    "No bugs today, ok?",
+    "Need a hand?",
+    "git push --force? jk"
+   ],
+   "chatApp": [
+    "Who're you talking to?",
+    "Say hi for me!",
+    "Gossip time?"
+   ],
+   "game": [
+    "Game time?! Me too!",
+    "GG!",
+    "Can I play?",
+    "Go win!"
+   ],
+   "self": [
+    "That's me!",
+    "You called?",
+    "Hi, it's me!"
+   ],
+   "files": [
+    "Looking for something?",
+    "Files, files...",
+    "Lost something?"
+   ],
+   "writing": [
+    "Writing something?",
+    "Dear diary...",
+    "Write me in it!"
+   ],
+   "call": [
+    "Hi everyone!",
+    "Am I on camera?",
+    "Should I hide?"
+   ],
+   "app": [
+    "%@!",
+    "Oh, %@.",
+    "Let's do %@!",
+    "%@ time!"
+   ],
+   "thinkingIdle": [
+    "Thinking…"
+   ],
+   "waitingIdle": [
+    "Need you! 👀"
+   ],
+   "leap": [
+    "Hup!",
+    "Long jump!",
+    "Over there!",
+    "Yaaa!",
+    "Mind the gap!",
+    "Parkour!"
+   ],
+   "updateAvailable": [
+    "New version %@ is out!",
+    "Psst, update %@ is here!",
+    "I can get an upgrade: %@!"
+   ],
+   "upToDate": [
+    "I'm up to date!",
+    "Latest and greatest!"
+   ],
+   "updating": [
+    "Updating... brb!",
+    "Getting new pixels..."
+   ],
+   "updateFailed": [
+    "Update failed... try later?",
+    "Couldn't update, sorry!"
+   ]
+  },
+  "ui": {
+   "chat": "Chat",
+   "feed": "Feed",
+   "dance": "Dance",
+   "explore": "Go exploring",
+   "sleep": "Sleep",
+   "wake": "Wake up",
+   "settings": "Settings…",
+   "quit": "Quit ClaudePet",
+   "chatTitle": "Chat with Claude",
+   "chatPlaceholder": "Type a message, press Enter",
+   "send": "Send",
+   "you": "You",
+   "settingsTitle": "ClaudePet Settings",
+   "language": "Language",
+   "size": "Size",
+   "activity": "Activity",
+   "gravity": "Gravity",
+   "talk": "Talking",
+   "color": "Color",
+   "followCursor": "Watch the cursor",
+   "reactTyping": "React to typing",
+   "reactApps": "React to apps and windows",
+   "claudeReactions": "React to Claude Code",
+   "launchAtLogin": "Start at login",
+   "installHooks": "Install Claude Code hooks",
+   "hooksDone": "Hooks installed!",
+   "small": "Small",
+   "medium": "Medium",
+   "large": "Large",
+   "huge": "Huge",
+   "calm": "Calm",
+   "normal": "Normal",
+   "hyper": "Hyper",
+   "low": "Low",
+   "high": "High",
+   "off": "Off",
+   "quiet": "Quiet",
+   "chatty": "Chatty",
+   "orange": "Orange",
+   "blue": "Blue",
+   "green": "Green",
+   "pink": "Pink",
+   "purple": "Purple",
+   "gray": "Gray",
+   "updateTo": "Update to %@",
+   "checkUpdates": "Check for updates",
+   "version": "Version %@"
+  }
+ },
+ "ko": {
+  "lines": {
+   "morning": [
+    "좋은 아침!",
+    "커피부터 마셔",
+    "일어났어?",
+    "오늘도 화이팅"
+   ],
+   "afternoon": [
+    "안녕!",
+    "왔구나",
+    "오후다~",
+    "뭐 해?"
+   ],
+   "evening": [
+    "좋은 저녁",
+    "오늘 고생했어",
+    "아직 일해?",
+    "저녁은 먹었어?"
+   ],
+   "night": [
+    "벌써 이 시간이야",
+    "안 자?",
+    "올빼미 모드",
+    "야식 각인데"
+   ],
+   "chatter": [
+    "흠...",
+    "뭐 하지",
+    "여기 경치 좋다",
+    "심심해",
+    "삐빅",
+    "랄랄라",
+    "여기 맘에 들어",
+    "점심 언제 먹어?",
+    "픽셀 편하다",
+    "토큰 생각 중",
+    "창문도 꿈을 꿀까",
+    "쿠키 먹고 싶다",
+    "그냥 있는 중",
+    "탐험하자",
+    "창이 많네",
+    "Hello, world!",
+    "인생도 Ctrl+Z 되면",
+    "계획 404"
+   ],
+   "startle": [
+    "으악!",
+    "깜짝이야!",
+    "야!",
+    "놀랐잖아",
+    "너무 빨라!"
+   ],
+   "pet": [
+    "♥",
+    "헤헤",
+    "간지러워!",
+    "더 해줘",
+    "좋아~",
+    "♥ ♥"
+   ],
+   "purr": [
+    "그르릉~ ♥",
+    "포근해...",
+    "멈추지 마~",
+    "행복해"
+   ],
+   "grab": [
+    "으악!",
+    "내려줘!",
+    "올라간다~",
+    "슝~",
+    "어디 가?",
+    "날고 있어!",
+    "조심해!"
+   ],
+   "throwHard": [
+    "으아아아!",
+    "무한대로!",
+    "날아간다!"
+   ],
+   "throw": [
+    "슝~",
+    "날 수 있어!",
+    "우와!",
+    "휘익~"
+   ],
+   "putDown": [
+    "휴",
+    "고마워",
+    "역시 여기가 좋아",
+    "좋은 자리네",
+    "땅이다!"
+   ],
+   "dizzy": [
+    "@_@",
+    "어지러워...",
+    "빙글빙글...",
+    "별이 보여..."
+   ],
+   "recover": [
+    "괜찮아!",
+    "한 번 더!",
+    "아직 돌아...",
+    "멀쩡해",
+    "다신 안 해"
+   ],
+   "fallOff": [
+    "으앗!",
+    "야!!",
+    "안 돼—",
+    "바닥 어디 갔어?!",
+    "너무해!"
+   ],
+   "landHard": [
+    "윽!",
+    "아야!",
+    "착지... 성공?",
+    "아파",
+    "10점 만점에 10점"
+   ],
+   "bonk": [
+    "쿵!",
+    "벽이다",
+    "누가 여기 벽을..."
+   ],
+   "head": [
+    "머리 쿵!",
+    "천장이다",
+    "아야"
+   ],
+   "newWindow": [
+    "오? 새 창!",
+    "저건 뭐야?",
+    "안녕, 창아",
+    "새로운 탐험지!",
+    "새 이웃이다"
+   ],
+   "bigWindow": [
+    "나 설 자리가 없잖아",
+    "엄청 크다",
+    "어디 서지?"
+   ],
+   "appLaunch": [
+    "%@ 왔다!",
+    "어서 와, %@",
+    "%@ 켜졌네"
+   ],
+   "appQuit": [
+    "잘 가~",
+    "바이바이",
+    "사라졌다",
+    "펑!"
+   ],
+   "wake": [
+    "!",
+    "어? 안 잤어!",
+    "5분만 더...",
+    "응?"
+   ],
+   "sleep": [
+    "쿨쿨...",
+    "낮잠 시간",
+    "졸려..."
+   ],
+   "back": [
+    "돌아왔구나!",
+    "보고 싶었어",
+    "어서 와!"
+   ],
+   "wave": [
+    "안녕!",
+    "오, 왔어?",
+    "여기 있었네",
+    "하이~"
+   ],
+   "run": [
+    "달린다!",
+    "빨리빨리!",
+    "슝!",
+    "따라와 봐"
+   ],
+   "jump": [
+    "얍!",
+    "뿅!",
+    "간다!",
+    "점프!"
+   ],
+   "leap": [
+    "얍!",
+    "멀리뛰기!",
+    "저기로!",
+    "건너간다!",
+    "파쿠르!"
+   ],
+   "peek": [
+    "높다...",
+    "아래 보지 마",
+    "까마득하네",
+    "꿀꺽"
+   ],
+   "hang": [
+    "으아아",
+    "버티는 중",
+    "도와줘?",
+    "매달려 있어"
+   ],
+   "climbUp": [
+    "영차!",
+    "올라왔다",
+    "쉽네",
+    "짜잔!"
+   ],
+   "drop": [
+    "안녕!",
+    "뛰어내린다!",
+    "슝~"
+   ],
+   "climb": [
+    "올라간다!",
+    "영차 영차",
+    "스파이더 모드",
+    "거의 다 왔어"
+   ],
+   "climbDown": [
+    "내려간다~",
+    "조심조심",
+    "한 칸씩"
+   ],
+   "explore": [
+    "저기 가 볼래",
+    "모험이다!",
+    "저긴 뭐가 있을까",
+    "출발!"
+   ],
+   "flip": [
+    "잘 봐!",
+    "얍!",
+    "공중제비!"
+   ],
+   "flipLand": [
+    "짜잔!",
+    "완벽해",
+    "10점!",
+    "봤어?!"
+   ],
+   "dance": [
+    "♪",
+    "♪♫",
+    "랄라~",
+    "춤 타임!"
+   ],
+   "stretch": [
+    "으으음~",
+    "기지개~",
+    "시원하다"
+   ],
+   "yawn": [
+    "하암...",
+    "졸려...",
+    "음..."
+   ],
+   "pounce": [
+    "덮친다!",
+    "잡았다!",
+    "내 거야!"
+   ],
+   "gotcha": [
+    "잡았다?",
+    "아깝다!",
+    "거의!"
+   ],
+   "curious": [
+    "저기 뭐 있어?",
+    "오?",
+    "뭘 가리키는 거야?"
+   ],
+   "click": [
+    "바쁘다 바빠",
+    "딸깍딸깍",
+    "진정해~"
+   ],
+   "scroll": [
+    "슝슝 스크롤",
+    "읽을 게 많네",
+    "계속 내리는 중?"
+   ],
+   "copy": [
+    "복사!",
+    "챙겼어"
+   ],
+   "paste": [
+    "붙여넣기!",
+    "툭"
+   ],
+   "undo": [
+    "되돌리기!",
+    "앗 실수?",
+    "없던 일로"
+   ],
+   "save": [
+    "저장!",
+    "안전해",
+    "좋은 습관"
+   ],
+   "screenshot": [
+    "찰칵! 📸",
+    "예쁘게 찍어줘",
+    "김치~"
+   ],
+   "enter": [
+    "보냈다!",
+    "엔터!",
+    "전송 완료"
+   ],
+   "backspace": [
+    "앗?",
+    "지우는 중...",
+    "오타?"
+   ],
+   "typeFast": [
+    "엄청 빠르다",
+    "타닥타닥!",
+    "손가락 불난다"
+   ],
+   "typing": [
+    "타닥타닥",
+    "뭐 써?",
+    "글자다",
+    "방해 안 할게"
+   ],
+   "food": [
+    "밥이다?!",
+    "나 주는 거야?",
+    "간식!"
+   ],
+   "foodLand": [
+    "내 거!",
+    "쿠키!!",
+    "간다!"
+   ],
+   "eat": [
+    "맛있다 ♥",
+    "냠냠",
+    "최고야",
+    "더 줘"
+   ],
+   "done": [
+    "끝! ✨",
+    "다 했다!",
+    "완료!",
+    "짜잔, 끝!"
+   ],
+   "waiting": [
+    "불러요! 👀",
+    "네 차례야",
+    "여기 봐줘",
+    "기다리는 중~"
+   ],
+   "thinkingIdle": [
+    "생각 중…"
+   ],
+   "waitingIdle": [
+    "불러요! 👀"
+   ],
+   "chat": [
+    "응?",
+    "왜?",
+    "말해 봐",
+    "듣고 있어"
+   ],
+   "music": [
+    "음악이다 ♪",
+    "좋은 거 틀어줘",
+    "춤추자 ♫"
+   ],
+   "browser": [
+    "인터넷 구경",
+    "재밌는 거 있어?",
+    "탭 너무 많은 거 아냐?"
+   ],
+   "code": [
+    "코딩하자!",
+    "배포 가즈아",
+    "오늘은 버그 없기",
+    "도와줄까?"
+   ],
+   "chatApp": [
+    "누구랑 얘기해?",
+    "나도 안부 전해줘",
+    "수다 타임?"
+   ],
+   "game": [
+    "게임?! 나도!",
+    "GG!",
+    "이겨라!"
+   ],
+   "self": [
+    "나다!",
+    "불렀어?",
+    "안녕, 나야"
+   ],
+   "files": [
+    "뭐 찾아?",
+    "파일 파일...",
+    "잃어버렸어?"
+   ],
+   "writing": [
+    "뭐 써?",
+    "일기?",
+    "나도 써줘"
+   ],
+   "call": [
+    "다들 안녕!",
+    "나 화면에 나와?",
+    "숨을까?"
+   ],
+   "app": [
+    "%@!",
+    "오, %@",
+    "%@ 하자!"
+   ],
+   "updateAvailable": [
+    "새 버전 %@ 나왔어!",
+    "업데이트 %@ 왔어!",
+    "나 업그레이드할 수 있대: %@"
+   ],
+   "upToDate": [
+    "최신 버전이야!",
+    "업데이트할 거 없어"
+   ],
+   "updating": [
+    "업데이트 중... 금방 올게!",
+    "새 픽셀 받는 중..."
+   ],
+   "updateFailed": [
+    "업데이트 실패... 나중에 다시?",
+    "업데이트를 못 했어"
+   ]
+  },
+  "ui": {
+   "chat": "대화하기",
+   "feed": "간식 주기",
+   "dance": "춤추기",
+   "explore": "탐험 보내기",
+   "sleep": "재우기",
+   "wake": "깨우기",
+   "settings": "설정…",
+   "quit": "ClaudePet 종료",
+   "chatTitle": "Claude와 대화",
+   "chatPlaceholder": "메시지 입력 후 Enter",
+   "send": "보내기",
+   "you": "나",
+   "settingsTitle": "ClaudePet 설정",
+   "language": "언어",
+   "size": "크기",
+   "activity": "활발함",
+   "gravity": "중력",
+   "talk": "말 빈도",
+   "color": "색깔",
+   "followCursor": "커서 쳐다보기",
+   "reactTyping": "타이핑에 반응",
+   "reactApps": "앱·창에 반응",
+   "claudeReactions": "Claude Code에 반응",
+   "launchAtLogin": "로그인 시 자동 실행",
+   "installHooks": "Claude Code 훅 설치",
+   "hooksDone": "훅 설치 완료!",
+   "small": "작게",
+   "medium": "보통",
+   "large": "크게",
+   "huge": "아주 크게",
+   "calm": "얌전",
+   "normal": "보통",
+   "hyper": "말썽꾸러기",
+   "low": "약하게",
+   "high": "세게",
+   "off": "끄기",
+   "quiet": "조용히",
+   "chatty": "수다쟁이",
+   "orange": "주황",
+   "blue": "파랑",
+   "green": "초록",
+   "pink": "분홍",
+   "purple": "보라",
+   "gray": "회색",
+   "updateTo": "%@로 업데이트",
+   "checkUpdates": "업데이트 확인",
+   "version": "버전 %@"
+  }
+ },
+ "ja": {
+  "lines": {
+   "morning": [
+    "おはよう!",
+    "まずはコーヒー?",
+    "起きた?"
+   ],
+   "afternoon": [
+    "やあ!",
+    "こんにちは~",
+    "何してるの?"
+   ],
+   "evening": [
+    "こんばんは",
+    "今日もおつかれ",
+    "まだ仕事?"
+   ],
+   "night": [
+    "もうこんな時間...",
+    "寝ないの?",
+    "夜ふかしモード"
+   ],
+   "chatter": [
+    "うーん...",
+    "何しよう",
+    "ここ眺めいいね",
+    "ひま~",
+    "ピポパ",
+    "ららら~",
+    "ここ好き",
+    "お昼まだ?",
+    "トークンのこと考え中",
+    "窓も夢を見るのかな",
+    "クッキー食べたい",
+    "探検しよう"
+   ],
+   "startle": [
+    "わっ!",
+    "びっくりした!",
+    "ちょっと!",
+    "速すぎ!"
+   ],
+   "pet": [
+    "♥",
+    "えへへ",
+    "くすぐったい!",
+    "もっと~"
+   ],
+   "purr": [
+    "ごろごろ~ ♥",
+    "ぽかぽか...",
+    "しあわせ"
+   ],
+   "grab": [
+    "わわっ!",
+    "おろして!",
+    "飛んでる!",
+    "どこ行くの?"
+   ],
+   "throwHard": [
+    "わああああ!",
+    "無限の彼方へ!"
+   ],
+   "throw": [
+    "ひゅ~!",
+    "飛べる!",
+    "わーい!"
+   ],
+   "putDown": [
+    "ふう",
+    "ありがと",
+    "ここがいいね"
+   ],
+   "dizzy": [
+    "@_@",
+    "目が回る...",
+    "ぐるぐる..."
+   ],
+   "recover": [
+    "大丈夫!",
+    "もう一回!",
+    "まだ回ってる..."
+   ],
+   "fallOff": [
+    "わっ!",
+    "ちょっと!!",
+    "床が消えた!?"
+   ],
+   "landHard": [
+    "いてっ!",
+    "うぐっ",
+    "着地...成功?"
+   ],
+   "bonk": [
+    "ゴン!",
+    "壁だ"
+   ],
+   "head": [
+    "頭ゴン!",
+    "いたっ"
+   ],
+   "newWindow": [
+    "お? 新しい窓!",
+    "あれ何?",
+    "新しい探検先!"
+   ],
+   "bigWindow": [
+    "立つ場所ないよ!",
+    "おっきい!"
+   ],
+   "appLaunch": [
+    "%@ が来た!",
+    "ようこそ、%@!"
+   ],
+   "appQuit": [
+    "バイバイ!",
+    "またね",
+    "ぽん!"
+   ],
+   "wake": [
+    "!",
+    "寝てないよ!",
+    "あと5分..."
+   ],
+   "sleep": [
+    "すやすや...",
+    "お昼寝",
+    "ねむい..."
+   ],
+   "back": [
+    "おかえり!",
+    "会いたかった!"
+   ],
+   "wave": [
+    "やあ!",
+    "おっ、来た!",
+    "そこにいたんだ"
+   ],
+   "run": [
+    "ダッシュ!",
+    "はやく!",
+    "びゅーん!"
+   ],
+   "jump": [
+    "ほっ!",
+    "ぴょん!",
+    "いくよ!"
+   ],
+   "leap": [
+    "えいっ!",
+    "大ジャンプ!",
+    "あっちへ!",
+    "パルクール!"
+   ],
+   "peek": [
+    "高い...",
+    "下見ちゃダメ",
+    "ごくり"
+   ],
+   "hang": [
+    "わわわ",
+    "ぶら下がり中",
+    "たすけて?"
+   ],
+   "climbUp": [
+    "よいしょ!",
+    "登れた!",
+    "じゃーん!"
+   ],
+   "drop": [
+    "バイバイ!",
+    "とうっ!"
+   ],
+   "climb": [
+    "登るよ!",
+    "よいしょよいしょ",
+    "スパイダーモード"
+   ],
+   "climbDown": [
+    "降りるよ~",
+    "そーっと..."
+   ],
+   "explore": [
+    "あっち行ってみよう",
+    "冒険だ!",
+    "出発!"
+   ],
+   "flip": [
+    "見てて!",
+    "宙返り!"
+   ],
+   "flipLand": [
+    "じゃーん!",
+    "決まった!",
+    "見た?!"
+   ],
+   "dance": [
+    "♪",
+    "♪♫",
+    "らら~",
+    "ダンスタイム!"
+   ],
+   "stretch": [
+    "んー~",
+    "のびのび~"
+   ],
+   "yawn": [
+    "ふぁ~",
+    "ねむい..."
+   ],
+   "pounce": [
+    "とびかかる!",
+    "つかまえた!"
+   ],
+   "gotcha": [
+    "とった?",
+    "惜しい!"
+   ],
+   "curious": [
+    "あそこ何?",
+    "お?"
+   ],
+   "click": [
+    "忙しいね!",
+    "カチカチ!",
+    "落ち着いて~"
+   ],
+   "scroll": [
+    "スクロール~",
+    "読むものいっぱい"
+   ],
+   "copy": [
+    "コピー!"
+   ],
+   "paste": [
+    "ペースト!"
+   ],
+   "undo": [
+    "元に戻す!",
+    "おっと?"
+   ],
+   "save": [
+    "保存!",
+    "えらい!"
+   ],
+   "screenshot": [
+    "はいチーズ! 📸"
+   ],
+   "enter": [
+    "送信!",
+    "エンター!"
+   ],
+   "backspace": [
+    "おっと?",
+    "消してる..."
+   ],
+   "typeFast": [
+    "はやい!",
+    "カタカタ!"
+   ],
+   "typing": [
+    "カタカタ",
+    "何書いてるの?"
+   ],
+   "food": [
+    "ごはん?!",
+    "おやつ!"
+   ],
+   "foodLand": [
+    "ぼくの!",
+    "クッキー!!"
+   ],
+   "eat": [
+    "おいしい ♥",
+    "もぐもぐ",
+    "おかわり!"
+   ],
+   "done": [
+    "できた! ✨",
+    "完了!",
+    "おわり!"
+   ],
+   "waiting": [
+    "呼んでるよ! 👀",
+    "きみの番!",
+    "こっち見て~"
+   ],
+   "thinkingIdle": [
+    "考え中…"
+   ],
+   "waitingIdle": [
+    "呼んでるよ! 👀"
+   ],
+   "chat": [
+    "なに?",
+    "どうしたの?",
+    "聞いてるよ"
+   ],
+   "music": [
+    "音楽だ ♪",
+    "踊ろう ♫"
+   ],
+   "browser": [
+    "ネットサーフィン!",
+    "タブ多すぎ?"
+   ],
+   "code": [
+    "コード書こう!",
+    "バグなしでね",
+    "手伝おうか?"
+   ],
+   "chatApp": [
+    "誰と話してるの?",
+    "よろしく伝えて!"
+   ],
+   "game": [
+    "ゲーム?! ぼくも!",
+    "GG!"
+   ],
+   "self": [
+    "ぼくだ!",
+    "呼んだ?"
+   ],
+   "files": [
+    "何か探してる?"
+   ],
+   "writing": [
+    "何書いてるの?"
+   ],
+   "call": [
+    "みんなやあ!",
+    "カメラに映ってる?"
+   ],
+   "app": [
+    "%@!",
+    "お、%@"
+   ],
+   "updateAvailable": [
+    "新しいバージョン %@ が出たよ!",
+    "アップデート %@ があるよ!"
+   ],
+   "upToDate": [
+    "最新版だよ!",
+    "アップデートなし!"
+   ],
+   "updating": [
+    "アップデート中... すぐ戻るね!"
+   ],
+   "updateFailed": [
+    "アップデート失敗... あとでまた?"
+   ]
+  },
+  "ui": {
+   "chat": "話す",
+   "feed": "おやつ",
+   "dance": "おどる",
+   "explore": "探検に行く",
+   "sleep": "寝かせる",
+   "wake": "起こす",
+   "settings": "設定…",
+   "quit": "ClaudePet を終了",
+   "chatTitle": "Claude と話す",
+   "chatPlaceholder": "メッセージを入力して Enter",
+   "send": "送信",
+   "you": "あなた",
+   "settingsTitle": "ClaudePet 設定",
+   "language": "言語",
+   "size": "サイズ",
+   "activity": "元気さ",
+   "gravity": "重力",
+   "talk": "おしゃべり",
+   "color": "色",
+   "followCursor": "カーソルを見る",
+   "reactTyping": "タイピングに反応",
+   "reactApps": "アプリ・窓に反応",
+   "claudeReactions": "Claude Code に反応",
+   "launchAtLogin": "ログイン時に起動",
+   "installHooks": "Claude Code フックを設定",
+   "hooksDone": "設定しました!",
+   "small": "小",
+   "medium": "中",
+   "large": "大",
+   "huge": "特大",
+   "calm": "おとなしい",
+   "normal": "ふつう",
+   "hyper": "わんぱく",
+   "low": "弱い",
+   "high": "強い",
+   "off": "オフ",
+   "quiet": "静か",
+   "chatty": "おしゃべり",
+   "orange": "オレンジ",
+   "blue": "青",
+   "green": "緑",
+   "pink": "ピンク",
+   "purple": "紫",
+   "gray": "グレー",
+   "updateTo": "%@ にアップデート",
+   "checkUpdates": "アップデートを確認",
+   "version": "バージョン %@"
+  }
+ }
+}

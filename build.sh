@@ -1,0 +1,51 @@
+#!/bin/bash
+# Mac 판 빌드 + 패키징.
+#   VERSION=1.2.0 REPO=owner/ClaudePet ./build.sh
+# 결과: ClaudePet.app, dist/ClaudePet-mac.zip (앱 안 자동 업데이트용), dist/ClaudePet-mac.dmg (사람이 설치용)
+set -e
+cd "$(dirname "$0")"
+VERSION="${VERSION:-$(cat VERSION)}"
+# 업데이트 확인할 GitHub 저장소: 지정 안 하면 git origin 에서 읽음
+if [ -z "$REPO" ]; then
+  REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')"
+fi
+
+rm -rf ClaudePet.app
+mkdir -p ClaudePet.app/Contents/MacOS ClaudePet.app/Contents/Resources
+swiftc -O main.swift Updater.swift -o ClaudePet.app/Contents/MacOS/ClaudePet
+cp lines.json ClaudePet.app/Contents/Resources/
+cat > ClaudePet.app/Contents/Info.plist <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>local.claudepet</string>
+  <key>CFBundleName</key><string>ClaudePet</string>
+  <key>CFBundleExecutable</key><string>ClaudePet</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>ClaudePetRepo</key><string>${REPO}</string>
+  <key>LSUIElement</key><true/>
+</dict></plist>
+EOF
+codesign --force -s - ClaudePet.app
+
+# 패키징
+mkdir -p dist
+rm -f dist/ClaudePet-mac.zip dist/ClaudePet-mac.dmg
+ditto -c -k --keepParent ClaudePet.app dist/ClaudePet-mac.zip
+rm -rf dist/dmg && mkdir -p dist/dmg
+cp -R ClaudePet.app dist/dmg/
+ln -s /Applications dist/dmg/Applications
+cat > "dist/dmg/Install Claude Code hooks.command" <<'EOF'
+#!/bin/zsh
+# ClaudePet 이 Claude Code 상태에 반응하도록 ~/.claude/settings.json 에 훅을 추가 (원본은 .bak-claudepet 로 백업)
+APP="/Applications/ClaudePet.app"
+[ -d "$APP" ] || APP="$(dirname "$0")/ClaudePet.app"
+"$APP/Contents/MacOS/ClaudePet" --install-hooks
+echo "Done. You can close this window."
+EOF
+chmod +x "dist/dmg/Install Claude Code hooks.command"
+hdiutil create -volname ClaudePet -srcfolder dist/dmg -ov -format UDZO dist/ClaudePet-mac.dmg >/dev/null
+rm -rf dist/dmg
+echo "built ClaudePet.app v${VERSION} (updates from: ${REPO:-none})"

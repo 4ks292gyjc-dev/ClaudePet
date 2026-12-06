@@ -1,0 +1,57 @@
+# v 로 시작하는 태그를 올리면 (예: git tag v1.1.0 && git push origin v1.1.0)
+# Mac·Windows 를 빌드해서 GitHub Release 를 만듦. 설치된 펫은 이 Release 를 보고 업데이트함.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: VERSION="${GITHUB_REF_NAME#v}" REPO="$GITHUB_REPOSITORY" ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            dist/ClaudePet-mac.zip
+            dist/ClaudePet-mac.dmg
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: windows/go.mod
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Build
+        run: VERSION="${GITHUB_REF_NAME#v}" REPO="$GITHUB_REPOSITORY" ./build-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/ClaudePet-Setup.exe
+
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: sha256sum ClaudePet-mac.zip ClaudePet-mac.dmg ClaudePet-Setup.exe > SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "ClaudePet $GITHUB_REF_NAME" --generate-notes

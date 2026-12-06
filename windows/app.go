@@ -1,0 +1,641 @@
+//go:build windows
+
+package main
+
+// 창 만들기, 메시지 루프, 전역 훅(키보드·마우스·앞 창 바뀜), 메뉴, 트레이 아이콘, 대화창, 설정 창.
+
+import (
+	"bytes"
+	"math"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+var (
+	shell32           = syscall.NewLazyDLL("shell32.dll")
+	pShellNotifyIconW = shell32.NewProc("Shell_NotifyIconW")
+	pLoadIconW        = user32.NewProc("LoadIconW")
+	pKillTimer        = user32.NewProc("KillTimer")
+)
+
+const (
+	WS_CAPTION       = 0x00C00000
+	WS_SYSMENU       = 0x00080000
+	WS_EX_CLIENTEDGE = 0x00000200
+	CBS_DROPDOWNLIST = 0x0003
+	BS_AUTOCHECKBOX  = 0x0003
+	CB_ADDSTRING     = 0x0143
+	CB_GETCURSEL     = 0x0147
+	CB_SETCURSEL     = 0x014E
+	BM_GETCHECK      = 0x00F0
+	BM_SETCHECK      = 0x00F1
+	WM_TRAY          = WM_APP + 2
+	WM_CHATDONE      = WM_APP + 1
+)
+
+type NOTIFYICONDATAW struct {
+	CbSize           uint32
+	HWnd             uintptr
+	UID              uint32
+	UFlags           uint32
+	UCallbackMessage uint32
+	HIcon            uintptr
+	SzTip            [128]uint16
+	DwState          uint32
+	DwStateMask      uint32
+	SzInfo           [256]uint16
+	UVersion         uint32
+	SzInfoTitle      [64]uint16
+	DwInfoFlags      uint32
+	GuidItem         [16]byte
+	HBalloonIcon     uintptr
+}
+
+var (
+	pet         *Pet
+	hinst       uintptr
+	ignoreUp    bool
+	chatHwnd    uintptr
+	chatOut     uintptr
+	chatIn      uintptr
+	chatBtn     uintptr
+	chatStarted bool
+	chatBusy    bool
+	chatResults = make(chan string, 8)
+	setHwnd     uintptr
+	uiFont      uintptr
+	dpiK        = 1.0
+)
+
+func loword(v uintptr) uint16 { return uint16(v) }
+func hiword(v uintptr) uint16 { return uint16(v >> 16) }
+
+func registerClass(name string, proc uintptr, style uint32, bg uintptr) {
+	cur, _, _ := pLoadCursorW.Call(0, 32512)
+	wc := WNDCLASSEXW{Style: style, WndProc: proc, Instance: hinst, Cursor: cur, Background: bg, ClassName: u16(name)}
+	wc.Size = uint32(unsafe.Sizeof(wc))
+	pRegisterClassExW.Call(ptr(&wc))
+}
+
+func createLayered(w, h int, clickThrough bool) uintptr {
+	ex := uintptr(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
+	if clickThrough {
+		ex |= WS_EX_TRANSPARENT
+	}
+	hwnd, _, _ := pCreateWindowExW.Call(ex, ptr(u16("ClaudePetLayer")), ptr(u16("ClaudePet")), WS_POPUP,
+		^uintptr(999), ^uintptr(999), uintptr(w), uintptr(h), 0, 0, hinst, 0)
+	pShowWindow.Call(hwnd, 4) // SW_SHOWNOACTIVATE
+	return hwnd
+}
+
+func makeUIFont() {
+	if uiFont != 0 {
+		pDeleteObject.Call(uiFont)
+	}
+	face := map[string]string{"ko": "Malgun Gothic", "ja": "Yu Gothic UI"}[settings.Language]
+	if face == "" {
+		face = "Segoe UI"
+	}
+	px := -int(15 * dpiK)
+	uiFont, _, _ = pCreateFontW.Call(uintptr(px), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, ptr(u16(face)))
+}
+
+func child(class, text string, style uintptr, ex uintptr, x, y, w, h int, parent uintptr, id int) uintptr {
+	k := dpiK
+	hwnd, _, _ := pCreateWindowExW.Call(ex, ptr(u16(class)), ptr(u16(text)), WS_CHILD|WS_VISIBLE|style,
+		uintptr(int(float64(x)*k)), uintptr(int(float64(y)*k)), uintptr(int(float64(w)*k)), uintptr(int(float64(h)*k)),
+		parent, uintptr(id), hinst, 0)
+	pSendMessageW.Call(hwnd, WM_SETFONT, uiFont, 1)
+	return hwnd
+}
+
+// MARK: 실행
+func run(openSettings bool) {
+	hinst, _, _ = pGetModuleHandleW.Call(0)
+	if d, _, _ := pGetDpiForSystem.Call(); d != 0 {
+		dpiK = float64(d) / 96
+	}
+	makeUIFont()
+	registerClass("ClaudePetLayer", syscall.NewCallback(layerProc), CS_DBLCLKS, 0)
+	registerClass("ClaudePetChat", syscall.NewCallback(chatProc), 0, 6)
+	registerClass("ClaudePetSettings", syscall.NewCallback(settingsProc), 0, 6)
+
+	p := &Pet{dir: 1, speed: 60, lastTime: time.Now()}
+	pet = p
+	p.updateScreen()
+	p.S = clamp(p.screenH/1000, 0.7, 2)
+	p.applySize()
+	p.x = rnd(0.2, 0.8) * p.screenW
+	p.y = p.topLimit + p.spriteH() + 10
+	switch h := time.Now().Hour(); {
+	case h < 5:
+		p.talk("night", 150)
+	case h < 12:
+		p.talk("morning", 150)
+	case h < 18:
+		p.talk("afternoon", 150)
+	default:
+		p.talk("evening", 150)
+	}
+	ms, _, _ := pGetDoubleClickTime.Call()
+	p.dblTicks = max(10, int(ms)*60/1000)
+	p.refreshWorld()
+
+	pSetTimer.Call(p.hwnd, 1, 15, 0)
+	pSetTimer.Call(p.hwnd, 2, 15*1000, 0)
+	pSetTimer.Call(p.hwnd, 3, 6*3600*1000, 0)
+	pSetWindowsHookExW.Call(WH_KEYBOARD_LL, syscall.NewCallback(keyboardHook), hinst, 0)
+	pSetWindowsHookExW.Call(WH_MOUSE_LL, syscall.NewCallback(mouseHook), hinst, 0)
+	pSetWinEventHook.Call(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, syscall.NewCallback(foregroundHook), 0, 0, 0)
+	trayIcon(0) // NIM_ADD
+	if openSettings {
+		showSettings()
+	}
+
+	var m MSG
+	for {
+		r, _, _ := pGetMessageW.Call(ptr(&m), 0, 0, 0)
+		if int32(r) <= 0 {
+			break
+		}
+		if chatHwnd != 0 {
+			if d, _, _ := pIsDialogMessageW.Call(chatHwnd, ptr(&m)); d != 0 {
+				continue
+			}
+		}
+		if setHwnd != 0 {
+			if d, _, _ := pIsDialogMessageW.Call(setHwnd, ptr(&m)); d != 0 {
+				continue
+			}
+		}
+		pTranslateMessage.Call(ptr(&m))
+		pDispatchMessageW.Call(ptr(&m))
+	}
+	trayIcon(2) // NIM_DELETE
+}
+
+// 크기 설정 반영: 도트 크기와 그릴 판을 다시 만듦
+func (p *Pet) applySize() {
+	p.U = math.Max(3, math.Round(5*p.S*settings.Size))
+	w := int(300 * p.S * math.Max(1, settings.Size))
+	h := int(170 * p.S * math.Max(1, settings.Size))
+	if p.hwnd == 0 {
+		p.hwnd = createLayered(w, h, false)
+	}
+	if p.surf == nil || p.surf.w != w || p.surf.h != h {
+		if p.surf != nil {
+			p.surf.free()
+		}
+		p.surf = newSurface(p.hwnd, w, h)
+		p.W, p.H = w, h
+	}
+}
+
+func (p *Pet) applySettings() {
+	p.applySize()
+	setLaunchAtLogin(settings.LaunchAtLogin)
+	if !settings.ClaudeReactions {
+		p.mood = moodIdle
+	}
+	makeUIFont()
+	if chatHwnd != 0 {
+		pSetWindowTextW.Call(chatHwnd, ptr(u16(ui("chatTitle"))))
+		pSetWindowTextW.Call(chatBtn, ptr(u16(ui("send"))))
+		for _, h := range []uintptr{chatOut, chatIn, chatBtn} {
+			pSendMessageW.Call(h, WM_SETFONT, uiFont, 1)
+		}
+	}
+}
+
+func trayIcon(op uintptr) {
+	nid := NOTIFYICONDATAW{HWnd: pet.hwnd, UID: 1, UFlags: 1 | 2 | 4, UCallbackMessage: WM_TRAY}
+	nid.CbSize = uint32(unsafe.Sizeof(nid))
+	nid.HIcon, _, _ = pLoadIconW.Call(0, 32512)
+	copy(nid.SzTip[:], syscall.StringToUTF16("ClaudePet"))
+	pShellNotifyIconW.Call(op, ptr(&nid))
+}
+
+// MARK: 펫 창 메시지
+func layerProc(hwnd, msg, wp, lp uintptr) uintptr {
+	if pet == nil || hwnd != pet.hwnd {
+		r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)
+		return r
+	}
+	switch msg {
+	case WM_TIMER:
+		switch wp {
+		case 1:
+			pet.tick()
+		case 2: // 시작 15초 뒤 한 번
+			pKillTimer.Call(hwnd, 2)
+			checkUpdate(false)
+		case 3: // 6시간마다
+			checkUpdate(false)
+		}
+		return 0
+	case WM_UPDATE:
+		runUIEvents()
+		return 0
+	case WM_LBUTTONDOWN:
+		pSetCapture.Call(hwnd)
+		pet.mouseDown()
+		return 0
+	case WM_MOUSEMOVE:
+		pet.mouseMove()
+		return 0
+	case WM_LBUTTONUP:
+		pReleaseCapture.Call()
+		if ignoreUp {
+			ignoreUp = false
+			pet.pressed = false
+			return 0
+		}
+		pet.mouseUp()
+		return 0
+	case WM_LBUTTONDBLCLK:
+		ignoreUp = true
+		pet.doubleClick()
+		return 0
+	case WM_RBUTTONUP:
+		showMenu()
+		return 0
+	case WM_TRAY:
+		if lp == WM_RBUTTONUP || lp == WM_LBUTTONUP {
+			showMenu()
+		}
+		return 0
+	case WM_POWERBROADCAST:
+		if wp == PBT_APMRESUMEAUTOMATIC {
+			pet.lastInputTick = pet.t
+			pet.wake()
+			pet.talk("back", 120)
+		}
+	}
+	r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)
+	return r
+}
+
+func keyboardHook(code, wp, lp uintptr) uintptr {
+	if int32(code) >= 0 && (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN) && pet != nil {
+		k := (*KBDLLHOOKSTRUCT)(unsafe.Pointer(lp))
+		pet.onKey(k.VkCode)
+	}
+	r, _, _ := pCallNextHookEx.Call(0, code, wp, lp)
+	return r
+}
+
+func mouseHook(code, wp, lp uintptr) uintptr {
+	if int32(code) >= 0 && pet != nil {
+		switch wp {
+		case WM_LBUTTONDOWN:
+			pet.onGlobalClick()
+		case WM_MOUSEWHEEL:
+			m := (*MSLLHOOKSTRUCT)(unsafe.Pointer(lp))
+			pet.onScroll(float64(int16(m.MouseData >> 16)))
+		}
+	}
+	r, _, _ := pCallNextHookEx.Call(0, code, wp, lp)
+	return r
+}
+
+func foregroundHook(_, _, hwnd, _, _, _, _ uintptr) uintptr {
+	if pet != nil && hwnd != 0 {
+		pet.onAppActivated(hwnd)
+	}
+	return 0
+}
+
+// MARK: 메뉴
+func showMenu() {
+	p := pet
+	m, _, _ := pCreatePopupMenu.Call()
+	add := func(id int, text string) { pAppendMenuW.Call(m, MF_STRING, uintptr(id), ptr(u16(text))) }
+	if availableUpdate != nil {
+		add(8, "⬆ "+strings.ReplaceAll(ui("updateTo"), "%@", "v"+availableUpdate.Version))
+		pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
+	}
+	add(1, ui("chat"))
+	add(2, ui("feed"))
+	add(3, ui("dance"))
+	add(4, ui("explore"))
+	if p.act == actSleep {
+		add(5, ui("wake"))
+	} else {
+		add(5, ui("sleep"))
+	}
+	pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
+	add(6, ui("settings"))
+	add(9, ui("checkUpdates"))
+	pAppendMenuW.Call(m, MF_STRING|1, 0, ptr(u16(strings.ReplaceAll(ui("version"), "%@", version)))) // MF_GRAYED
+	add(7, ui("quit"))
+	var pt POINT
+	pGetCursorPos.Call(ptr(&pt))
+	pSetForegroundWindow.Call(p.hwnd)
+	id, _, _ := pTrackPopupMenu.Call(m, TPM_RETURNCMD|TPM_RIGHTBUTTON, uintptr(pt.X), uintptr(pt.Y), 0, p.hwnd, 0)
+	pDestroyMenu.Call(m)
+	switch id {
+	case 1:
+		p.openChat()
+	case 2:
+		p.feed()
+	case 3:
+		if p.ground != nil {
+			p.act = actDance
+			p.actUntil = p.t + secs(3, 5)
+			p.talk("dance", 120)
+		}
+	case 4:
+		if p.ground != nil {
+			p.explore(*p.ground)
+			p.talk("explore", 70)
+		}
+	case 5:
+		if p.act == actSleep {
+			p.lastInputTick = p.t
+			p.wake()
+		} else if p.ground != nil {
+			p.act = actSleep
+			p.talk("sleep", 60)
+		}
+	case 6:
+		showSettings()
+	case 7:
+		pPostQuitMessage.Call(0)
+	case 8:
+		installUpdate()
+	case 9:
+		checkUpdate(true)
+	}
+}
+
+// MARK: 대화창
+func (p *Pet) openChat() {
+	k := dpiK
+	w, h := int(380*k), int(330*k)
+	if chatHwnd == 0 {
+		chatHwnd, _, _ = pCreateWindowExW.Call(WS_EX_TOPMOST, ptr(u16("ClaudePetChat")), ptr(u16(ui("chatTitle"))),
+			WS_OVERLAPPEDWINDOW&^WS_MAXIMIZEBOX, 0, 0, uintptr(w), uintptr(h), 0, 0, hinst, 0)
+		chatOut = child("EDIT", "", WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL, WS_EX_CLIENTEDGE, 8, 8, 340, 240, chatHwnd, 10)
+		chatIn = child("EDIT", "", ES_AUTOHSCROLL|WS_TABSTOP, WS_EX_CLIENTEDGE, 8, 256, 270, 26, chatHwnd, 11)
+		chatBtn = child("BUTTON", ui("send"), BS_DEFPUSHBUTTON|WS_TABSTOP, 0, 284, 256, 64, 26, chatHwnd, 1)
+		layoutChat()
+	}
+	x := clamp(p.x-float64(w)/2, 0, p.screenW-float64(w))
+	y := clamp(p.y-p.spriteH()-float64(h)-20, p.topLimit, p.floorY-float64(h))
+	pMoveWindow.Call(chatHwnd, uintptr(int(x)), uintptr(int(y)), uintptr(w), uintptr(h), 1)
+	pShowWindow.Call(chatHwnd, SW_SHOW)
+	pSetForegroundWindow.Call(chatHwnd)
+	pSetFocus.Call(chatIn)
+	p.talk("chat", 60)
+}
+
+func layoutChat() {
+	var r RECT
+	pGetClientRect.Call(chatHwnd, ptr(&r))
+	m, bh, bw := int(8*dpiK), int(28*dpiK), int(70*dpiK)
+	W, H := int(r.Right), int(r.Bottom)
+	pMoveWindow.Call(chatOut, uintptr(m), uintptr(m), uintptr(W-2*m), uintptr(H-3*m-bh), 1)
+	pMoveWindow.Call(chatIn, uintptr(m), uintptr(H-m-bh), uintptr(W-3*m-bw), uintptr(bh), 1)
+	pMoveWindow.Call(chatBtn, uintptr(W-m-bw), uintptr(H-m-bh), uintptr(bw), uintptr(bh), 1)
+}
+
+func appendChat(s string) {
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
+	n, _, _ := pGetWindowTextLengthW.Call(chatOut)
+	pSendMessageW.Call(chatOut, EM_SETSEL, n, n)
+	pSendMessageW.Call(chatOut, EM_REPLACESEL, 0, ptr(u16(s)))
+}
+
+func sendChat() {
+	buf := make([]uint16, 8192)
+	pGetWindowTextW.Call(chatIn, ptr(&buf[0]), uintptr(len(buf)))
+	msg := strings.TrimSpace(syscall.UTF16ToString(buf))
+	if msg == "" || chatBusy {
+		return
+	}
+	pSetWindowTextW.Call(chatIn, ptr(u16("")))
+	appendChat(ui("you") + ": " + msg + "\n")
+	chatBusy = true
+	cont := chatStarted
+	go func() {
+		chatResults <- runClaude(msg, cont)
+		pPostMessageW.Call(chatHwnd, WM_CHATDONE, 0, 0)
+	}()
+}
+
+func runClaude(msg string, cont bool) string {
+	exe, err := exec.LookPath("claude")
+	if err != nil {
+		exe = filepath.Join(home, ".local", "bin", "claude.exe")
+	}
+	args := []string{"-p"}
+	if cont {
+		args = append(args, "--continue")
+	}
+	cmd := exec.Command(exe, append(args, msg)...)
+	cmd.Dir = petDir // 펫 대화는 이 폴더의 세션으로 분리
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	runErr := cmd.Run()
+	if s := strings.TrimSpace(out.String()); s != "" {
+		return s
+	}
+	if s := strings.TrimSpace(errb.String()); s != "" {
+		return s
+	}
+	if runErr != nil {
+		return "Couldn't run claude: " + runErr.Error()
+	}
+	return ""
+}
+
+func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
+	switch msg {
+	case WM_SIZE:
+		if chatBtn != 0 {
+			layoutChat()
+		}
+		return 0
+	case WM_COMMAND:
+		if loword(wp) == 1 {
+			sendChat()
+			return 0
+		}
+	case WM_CHATDONE:
+		for {
+			select {
+			case s := <-chatResults:
+				appendChat("Claude: " + s + "\n\n")
+				chatStarted, chatBusy = true, false
+				continue
+			default:
+			}
+			break
+		}
+		return 0
+	case WM_CLOSE:
+		pShowWindow.Call(hwnd, SW_HIDE)
+		return 0
+	}
+	r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)
+	return r
+}
+
+// MARK: 설정 창
+var sizes = []float64{0.75, 1, 1.5, 2}
+var gravities = []float64{0.6, 1, 1.6}
+
+func indexOf[T comparable](list []T, v T, def int) int {
+	for i, x := range list {
+		if x == v {
+			return i
+		}
+	}
+	return def
+}
+
+func showSettings() {
+	if setHwnd != 0 {
+		pDestroyWindow.Call(setHwnd)
+		setHwnd = 0
+	}
+	k := dpiK
+	w, h := int(420*k), int(470*k)
+	setHwnd, _, _ = pCreateWindowExW.Call(WS_EX_TOPMOST, ptr(u16("ClaudePetSettings")), ptr(u16(ui("settingsTitle"))),
+		WS_CAPTION|WS_SYSMENU, uintptr(int(pet.screenW)/2-w/2), uintptr(int(pet.screenH)/2-h/2), uintptr(w), uintptr(h), 0, 0, hinst, 0)
+
+	type combo struct {
+		label string
+		items []string
+		sel   int
+	}
+	langNames := []string{}
+	langSel := 0
+	for i, l := range languages {
+		langNames = append(langNames, l[1])
+		if l[0] == settings.Language {
+			langSel = i
+		}
+	}
+	tr := func(keys ...string) []string {
+		out := make([]string, len(keys))
+		for i, k := range keys {
+			out[i] = ui(k)
+		}
+		return out
+	}
+	combos := []combo{
+		{ui("language"), langNames, langSel},
+		{ui("size"), tr("small", "medium", "large", "huge"), indexOf(sizes, settings.Size, 1)},
+		{ui("activity"), tr("calm", "normal", "hyper"), settings.Activity},
+		{ui("gravity"), tr("low", "normal", "high"), indexOf(gravities, settings.Gravity, 1)},
+		{ui("talk"), tr("off", "quiet", "normal", "chatty"), settings.Talk},
+		{ui("color"), tr(colorOrder...), indexOf(colorOrder, settings.Color, 0)},
+	}
+	y := 16
+	for i, c := range combos {
+		child("STATIC", c.label, 0, 0, 16, y+4, 130, 24, setHwnd, 0)
+		cb := child("COMBOBOX", "", CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP, 0, 160, y, 220, 200, setHwnd, 101+i)
+		for _, it := range c.items {
+			pSendMessageW.Call(cb, CB_ADDSTRING, 0, ptr(u16(it)))
+		}
+		pSendMessageW.Call(cb, CB_SETCURSEL, uintptr(c.sel), 0)
+		y += 34
+	}
+	y += 8
+	checks := []struct {
+		label string
+		on    bool
+	}{
+		{ui("followCursor"), settings.FollowCursor},
+		{ui("reactTyping"), settings.ReactTyping},
+		{ui("reactApps"), settings.ReactApps},
+		{ui("claudeReactions"), settings.ClaudeReactions},
+		{ui("launchAtLogin"), settings.LaunchAtLogin},
+	}
+	for i, c := range checks {
+		b := child("BUTTON", c.label, BS_AUTOCHECKBOX|WS_TABSTOP, 0, 16, y, 370, 24, setHwnd, 201+i)
+		if c.on {
+			pSendMessageW.Call(b, BM_SETCHECK, 1, 0)
+		}
+		y += 28
+	}
+	y += 10
+	child("BUTTON", ui("installHooks"), WS_TABSTOP, 0, 16, y, 230, 30, setHwnd, 301)
+	child("STATIC", "", 0, 0, 256, y+6, 150, 24, setHwnd, 302)
+	pShowWindow.Call(setHwnd, SW_SHOW)
+	pSetForegroundWindow.Call(setHwnd)
+}
+
+func settingsProc(hwnd, msg, wp, lp uintptr) uintptr {
+	switch msg {
+	case WM_COMMAND:
+		id, code := int(loword(wp)), hiword(wp)
+		switch {
+		case id >= 101 && id <= 106 && code == 1: // CBN_SELCHANGE
+			i, _, _ := pSendMessageW.Call(lp, CB_GETCURSEL, 0, 0)
+			switch id {
+			case 101:
+				settings.Language = languages[i][0]
+			case 102:
+				settings.Size = sizes[i]
+			case 103:
+				settings.Activity = int(i)
+			case 104:
+				settings.Gravity = gravities[i]
+			case 105:
+				settings.Talk = int(i)
+			case 106:
+				settings.Color = colorOrder[i]
+			}
+			settings.save()
+			pet.applySettings()
+			if id == 101 { // 언어를 바꾸면 창 글자도 새로
+				pPostMessageW.Call(hwnd, WM_APP+3, 0, 0)
+			}
+			return 0
+		case id >= 201 && id <= 205 && code == 0: // BN_CLICKED
+			on, _, _ := pSendMessageW.Call(lp, BM_GETCHECK, 0, 0)
+			v := on == 1
+			switch id {
+			case 201:
+				settings.FollowCursor = v
+			case 202:
+				settings.ReactTyping = v
+			case 203:
+				settings.ReactApps = v
+			case 204:
+				settings.ClaudeReactions = v
+			case 205:
+				settings.LaunchAtLogin = v
+			}
+			settings.save()
+			pet.applySettings()
+			return 0
+		case id == 301 && code == 0:
+			msg := ui("hooksDone")
+			if err := editHooks(true); err != nil {
+				msg = err.Error()
+			}
+			var st uintptr
+			// 302 상태 글자 찾기
+			st, _, _ = user32.NewProc("GetDlgItem").Call(hwnd, 302)
+			pSetWindowTextW.Call(st, ptr(u16(msg)))
+			return 0
+		}
+	case WM_APP + 3:
+		showSettings()
+		return 0
+	case WM_CLOSE:
+		pDestroyWindow.Call(hwnd)
+		setHwnd = 0
+		return 0
+	}
+	r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)
+	return r
+}
