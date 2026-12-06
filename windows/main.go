@@ -33,17 +33,18 @@ var (
 
 // MARK: 설정 (Mac 판과 같은 JSON)
 type Settings struct {
-	Language        string  `json:"language"`
-	Size            float64 `json:"size"`
-	Activity        int     `json:"activity"`
-	Gravity         float64 `json:"gravity"`
-	Talk            int     `json:"talk"`
-	Color           string  `json:"color"`
-	FollowCursor    bool    `json:"followCursor"`
-	ReactTyping     bool    `json:"reactTyping"`
-	ReactApps       bool    `json:"reactApps"`
-	ClaudeReactions bool    `json:"claudeReactions"`
-	LaunchAtLogin   bool    `json:"launchAtLogin"`
+	Language         string  `json:"language"`
+	Size             float64 `json:"size"`
+	Activity         int     `json:"activity"`
+	Gravity          float64 `json:"gravity"`
+	Talk             int     `json:"talk"`
+	Color            string  `json:"color"`
+	FollowCursor     bool    `json:"followCursor"`
+	ReactTyping      bool    `json:"reactTyping"`
+	ReactApps        bool    `json:"reactApps"`
+	ClaudeReactions  bool    `json:"claudeReactions"`
+	LaunchAtLogin    bool    `json:"launchAtLogin"`
+	ShowInFullScreen bool    `json:"showInFullScreen"`
 }
 
 var firstRun = func() bool { _, err := os.Stat(settingsFile); return os.IsNotExist(err) }()
@@ -51,7 +52,7 @@ var settings = loadSettings()
 
 func loadSettings() Settings {
 	s := Settings{Language: "en", Size: 1, Activity: 1, Gravity: 1, Talk: 2, Color: "orange",
-		FollowCursor: true, ReactTyping: true, ReactApps: true, ClaudeReactions: true}
+		FollowCursor: true, ReactTyping: true, ReactApps: true, ClaudeReactions: true, ShowInFullScreen: true}
 	if b, err := os.ReadFile(settingsFile); err == nil {
 		_ = json.Unmarshal(b, &s) // 없는 항목은 기본값 유지
 	}

@@ -26,6 +26,7 @@ struct Settings: Codable {
     var claudeReactions = true
     var launchAtLogin = false
     var axPrompted = false    // 손쉬운 사용 권한을 이미 한 번 물어봤는지
+    var showInFullScreen = true
 
     static func load() -> Settings {
         // 파일에 없는 항목은 기본값으로 채움
@@ -528,7 +529,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lastMouseMoveTick = t; lastInputTick = t
             if act == .sleep { wake() }
         }
-        if t % 4 == 0 { refreshWorld() }
+        if t % 4 == 0 { refreshWorld() } else { followAttachedWindow() }
         if t % 30 == 0 { updateMood() }
         updateFood()
 
@@ -558,6 +559,23 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: 세계 갱신
+    // 올라탄(매달린·타고 있는) 창만 매 프레임 위치를 읽어 같이 움직임. 전체 목록은 4프레임마다라 그것만으론 끊겨 보임.
+    func followAttachedWindow() {
+        let wid = act == .climb ? climb?.wid : (act == .hang ? hangSeg?.wid : ground?.wid)
+        guard let wid, wid > 0, let i = wins.firstIndex(where: { $0.wid == wid }),
+              let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(wid)) as? [[String: Any]])?.first,
+              let bd = info[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: bd) else { return }
+        let dx = r.minX - wins[i].r.minX, dy = r.minY - wins[i].r.minY
+        guard dx != 0 || dy != 0 else { return }
+        wins[i].r = r  // 다음 refreshWorld 가 같은 이동을 또 더하지 않게
+        func shift(_ s: inout Seg) { if s.wid == wid { s.x0 += dx; s.x1 += dx; s.y += dy } }
+        for k in segs.indices { shift(&segs[k]) }
+        if ground != nil { shift(&ground!) }
+        if hangSeg != nil { shift(&hangSeg!) }
+        if climb != nil { shift(&climb!.target); climb!.wallX += dx }
+        x += dx; y += dy
+    }
+
     func refreshWorld() {
         let newWins = listWindows()
         let newSegs = segments(newWins, screen: screenCG, topLimit: topLimit)
@@ -607,6 +625,11 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         wins = newWins; segs = newSegs
+        // 맨 앞 창이 화면 전체를 덮으면(전체 화면 앱·게임·발표) 설정에 따라 펫을 숨김
+        let fullScreen = newWins.first.map { $0.r.contains(screenCG) } ?? false
+        let hide = fullScreen && !settings.showInFullScreen
+        if hide, window.isVisible { window.orderOut(nil) }
+        if !hide, !window.isVisible { window.orderFrontRegardless() }
     }
 
     // MARK: 공중
@@ -1399,6 +1422,7 @@ final class SettingsWindow: NSWindow {
             check(ui("reactTyping"), settings.reactTyping, tag: 1),
             check(ui("reactApps"), settings.reactApps, tag: 2),
             check(ui("claudeReactions"), settings.claudeReactions, tag: 3),
+            check(ui("showFullScreen"), settings.showInFullScreen, tag: 5),
             check(ui("launchAtLogin"), settings.launchAtLogin, tag: 4),
         ])
         checks.orientation = .vertical; checks.alignment = .leading; checks.spacing = 8
@@ -1495,6 +1519,7 @@ final class SettingsWindow: NSWindow {
         case 2: settings.reactApps = on
         case 3: settings.claudeReactions = on
         case 4: settings.launchAtLogin = on
+        case 5: settings.showInFullScreen = on
         default: break
         }
         changed()

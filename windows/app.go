@@ -514,7 +514,7 @@ func showSettings() {
 		setHwnd = 0
 	}
 	k := dpiK
-	w, h := int(420*k), int(515*k)
+	w, h := int(420*k), int(545*k)
 	setHwnd, _, _ = pCreateWindowExW.Call(WS_EX_TOPMOST, ptr(u16("ClaudePetSettings")), ptr(u16(ui("settingsTitle"))),
 		WS_CAPTION|WS_SYSMENU, uintptr(int(pet.screenW)/2-w/2), uintptr(int(pet.screenH)/2-h/2), uintptr(w), uintptr(h), 0, 0, hinst, 0)
 
@@ -566,6 +566,7 @@ func showSettings() {
 		{ui("reactApps"), settings.ReactApps},
 		{ui("claudeReactions"), settings.ClaudeReactions},
 		{ui("launchAtLogin"), settings.LaunchAtLogin},
+		{ui("showFullScreen"), settings.ShowInFullScreen},
 	}
 	for i, c := range checks {
 		b := child("BUTTON", c.label, BS_AUTOCHECKBOX|WS_TABSTOP, 0, 16, y, 370, 24, setHwnd, 201+i)
@@ -610,7 +611,7 @@ func settingsProc(hwnd, msg, wp, lp uintptr) uintptr {
 				pPostMessageW.Call(hwnd, WM_APP+3, 0, 0)
 			}
 			return 0
-		case id >= 201 && id <= 205 && code == 0: // BN_CLICKED
+		case id >= 201 && id <= 206 && code == 0: // BN_CLICKED
 			on, _, _ := pSendMessageW.Call(lp, BM_GETCHECK, 0, 0)
 			v := on == 1
 			switch id {
@@ -624,6 +625,8 @@ func settingsProc(hwnd, msg, wp, lp uintptr) uintptr {
 				settings.ClaudeReactions = v
 			case 205:
 				settings.LaunchAtLogin = v
+			case 206:
+				settings.ShowInFullScreen = v
 			}
 			settings.save()
 			pet.applySettings()

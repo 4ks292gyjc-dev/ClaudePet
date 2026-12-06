@@ -128,6 +128,7 @@ type Pet struct {
 	clickTimes                         []int
 	lastKeyTick, keyCount, backCount   int
 	pendingChatAt                      int
+	hidden                             bool
 	mood                               Mood
 	dblTicks                           int
 }
@@ -387,6 +388,65 @@ func (p *Pet) refreshWorld() {
 		}
 	}
 	p.wins, p.segs = newWins, newSegs
+	// 맨 앞 창이 화면 전체를 덮으면(전체 화면 게임·영상·발표) 설정에 따라 펫을 숨김
+	full := false
+	if len(newWins) > 0 {
+		f := newWins[0]
+		full = f.MinX <= 0 && f.MinY <= 0 && f.MaxX >= p.screenW && f.MaxY >= p.screenH
+	}
+	if hide := full && !settings.ShowInFullScreen; hide != p.hidden {
+		p.hidden = hide
+		if hide {
+			pShowWindow.Call(p.hwnd, SW_HIDE)
+		} else {
+			pShowWindow.Call(p.hwnd, 4) // SW_SHOWNOACTIVATE
+		}
+	}
+}
+
+// 올라탄(매달린·타고 있는) 창만 매 프레임 위치를 읽어 같이 움직임. 전체 목록은 4프레임마다라 그것만으론 끊겨 보임.
+func (p *Pet) followAttachedWindow() {
+	var wid int64
+	switch {
+	case p.act == actClimb && p.climb != nil:
+		wid = p.climb.Wid
+	case p.act == actHang && p.hangSeg != nil:
+		wid = p.hangSeg.Wid
+	case p.ground != nil:
+		wid = p.ground.Wid
+	}
+	w := findWin(p.wins, wid)
+	if wid <= 0 || w == nil {
+		return
+	}
+	var r RECT
+	if res, _, _ := pDwmGetWindowAttribute.Call(uintptr(wid), DWMWA_EXTENDED_FRAME_BOUNDS, ptr(&r), unsafe.Sizeof(r)); res != 0 {
+		pGetWindowRect.Call(uintptr(wid), ptr(&r))
+	}
+	dx, dy := float64(r.Left)-w.MinX, float64(r.Top)-w.MinY
+	if dx == 0 && dy == 0 {
+		return
+	}
+	// 다음 refreshWorld 가 같은 이동을 또 더하지 않게 기억해 둠
+	w.MinX, w.MinY, w.MaxX, w.MaxY = float64(r.Left), float64(r.Top), float64(r.Right), float64(r.Bottom)
+	shift := func(s *Seg) {
+		if s != nil && s.Wid == wid {
+			s.X0 += dx
+			s.X1 += dx
+			s.Y += dy
+		}
+	}
+	for i := range p.segs {
+		shift(&p.segs[i])
+	}
+	shift(p.ground)
+	shift(p.hangSeg)
+	if p.climb != nil {
+		shift(&p.climb.Target)
+		p.climb.WallX += dx
+	}
+	p.x += dx
+	p.y += dy
 }
 
 func (p *Pet) setLook(dx, dy, ticks int) {
@@ -419,6 +479,8 @@ func (p *Pet) tick() {
 	}
 	if p.t%4 == 0 {
 		p.refreshWorld()
+	} else {
+		p.followAttachedWindow()
 	}
 	if p.t%30 == 0 {
 		p.updateMood()

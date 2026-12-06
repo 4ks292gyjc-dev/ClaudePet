@@ -553,7 +553,8 @@
    "guideTitle": "ClaudePet Guide",
    "axOk": "Typing reactions are allowed",
    "axNeeded": "Typing reactions need Accessibility permission",
-   "axOpen": "Open permission settings"
+   "axOpen": "Open permission settings",
+   "showFullScreen": "Show over full-screen apps"
   },
   "guide": [
    {
@@ -663,7 +664,7 @@
       "text": "Gravity — how fast it falls. Talking — from Off to Chatty. Color — pick its color."
      },
      {
-      "text": "Checkboxes turn reactions on or off: watching the cursor, typing, apps and windows, Claude Code."
+      "text": "Checkboxes turn reactions on or off: watching the cursor, typing, apps and windows, Claude Code. Turn off “Show over full-screen apps” to keep the pet out of the way during games, videos and presentations."
      },
      {
       "text": "Start at login — the pet starts by itself when you sign in."
@@ -1209,7 +1210,8 @@
    "guideTitle": "ClaudePet 사용 가이드",
    "axOk": "타이핑 반응 권한이 허용됐어요",
    "axNeeded": "타이핑 반응에는 손쉬운 사용 권한이 필요해요",
-   "axOpen": "권한 설정 열기"
+   "axOpen": "권한 설정 열기",
+   "showFullScreen": "전체 화면 앱 위에서도 보이기"
   },
   "guide": [
    {
@@ -1319,7 +1321,7 @@
       "text": "중력 — 떨어지는 속도예요. 말 빈도 — 끄기부터 수다쟁이까지. 색깔 — 펫의 색을 골라요."
      },
      {
-      "text": "체크박스로 반응을 켜고 끌 수 있어요: 커서 쳐다보기, 타이핑, 앱·창, Claude Code."
+      "text": "체크박스로 반응을 켜고 끌 수 있어요: 커서 쳐다보기, 타이핑, 앱·창, Claude Code. 게임·영상·발표 중에 펫이 안 보였으면 하면 “전체 화면 앱 위에서도 보이기”를 끄세요."
      },
      {
       "text": "로그인 시 자동 실행 — 컴퓨터에 로그인하면 펫이 알아서 켜져요."
@@ -1777,7 +1779,8 @@
    "guideTitle": "ClaudePet ガイド",
    "axOk": "タイピングへの反応は許可済みです",
    "axNeeded": "タイピングへの反応にはアクセシビリティの許可が必要です",
-   "axOpen": "許可の設定を開く"
+   "axOpen": "許可の設定を開く",
+   "showFullScreen": "全画面アプリの上にも表示"
   },
   "guide": [
    {
@@ -1887,7 +1890,7 @@
       "text": "重力 — 落ちる速さ。おしゃべり — オフからおしゃべりまで。色 — ペットの色。"
      },
      {
-      "text": "チェックボックスで反応のオン/オフ: カーソルを見る、タイピング、アプリと窓、Claude Code。"
+      "text": "チェックボックスで反応のオン/オフ: カーソルを見る、タイピング、アプリと窓、Claude Code。 ゲーム・動画・発表中に隠したいときは「全画面アプリの上にも表示」をオフにしてください。"
      },
      {
       "text": "ログイン時に起動 — サインインすると自動でペットが起動します。"
