@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#17130f">
+<title>ClaudePet 대모험</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+/* VOICE: cheerful 8-bit side-scroller, original world, the pet is the hero.
+   IDEA: a handheld console: a framed pixel screen with chunky touch buttons around it.
+   PICTURE: the game screen itself, 4:3, as big as the device allows.
+   COLOUR and TYPE: Claude orange pet; each stage its own sky (day, dusk, night); Press Start 2P for numbers.
+   LAYOUT: landscape = buttons left and right of the screen; portrait = buttons under it; mouse = screen only. */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#17130f;color:#f3e9da;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
+  display:grid;place-items:center;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{display:grid;gap:18px;align-items:center;justify-items:center;grid-template-areas:"screen" "pads"}
+.screen{grid-area:screen;position:relative;aspect-ratio:4/3;width:min(calc(100vw - 24px),calc((100dvh - 230px) * 4 / 3));
+  border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 0 6px #2a231c,0 0 0 8px #3d3329,0 20px 44px rgba(0,0,0,.55)}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+.pads{grid-area:pads;display:flex;justify-content:space-between;align-items:center;width:min(calc(100vw - 32px),620px)}
+.lpad{display:flex;gap:14px}
+.pad{touch-action:none;width:78px;height:78px;border-radius:50%;border:2px solid #4a3d31;background:#2f2720;color:#f3e9da;
+  display:grid;place-items:center;font:700 17px/1 system-ui,-apple-system,sans-serif;box-shadow:0 5px 0 #0e0b09;padding:0}
+.pad.on{background:#d97857;border-color:#d97857;transform:translateY(3px);box-shadow:0 2px 0 #0e0b09}
+.pad svg{width:28px;height:28px;fill:currentColor}
+.jump{width:96px;height:96px;background:#3a2c24;border-color:#6b4a36}
+@media (orientation:landscape){
+  .wrap{grid-template-areas:"l screen r";grid-template-columns:auto auto auto;gap:22px}
+  .screen{width:auto;height:min(calc(100dvh - 32px),calc((100vw - 330px) * 3 / 4))}
+  .pads{display:contents}.lpad{grid-area:l;flex-direction:column}.rpad{grid-area:r}
+}
+@media (pointer:fine){
+  .pads{display:none}.wrap{grid-template-areas:"screen";grid-template-columns:auto}
+  .screen{width:auto;height:min(calc(100dvh - 40px),calc((100vw - 40px) * 3 / 4))}
+}
+.ov{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:20px;
+  background:rgba(14,11,9,.74)}
+.ov[hidden]{display:none}
+.ov h1{margin:0;font:400 clamp(18px,4.2vw,34px)/1.3 "Press Start 2P",monospace;color:#d97857;text-shadow:0 4px 0 #5a2e20}
+.ov h2{margin:0;font-size:clamp(20px,3.2vw,28px);font-weight:800}
+.ov p{margin:0;max-width:34em;font-size:clamp(14px,1.9vw,17px);color:#e3d6c3;text-wrap:balance}
+.go{margin-top:8px;font:800 18px/1 system-ui,-apple-system,sans-serif;color:#fff;background:#d97857;border:0;border-radius:10px;
+  min-height:50px;padding:0 30px;box-shadow:0 5px 0 #8f4a33;cursor:pointer}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #8f4a33}
+.go:focus-visible,.mute:focus-visible,.pad:focus-visible{outline:3px solid #f3e9da;outline-offset:3px}
+.mute{position:absolute;top:6px;right:6px;width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.28);color:#fff;
+  font:700 18px/1 system-ui,sans-serif;cursor:pointer}
+.mute.off{text-decoration:line-through;opacity:.6}
+@media (prefers-reduced-motion:reduce){.pad.on,.go:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="screen">
+    <canvas id="c" aria-label="ClaudePet 대모험 게임 화면"></canvas>
+    <button class="mute" id="mute" type="button" aria-label="소리 끄기/켜기">♪</button>
+    <div class="ov" id="ov">
+      <h1>ClaudePet</h1>
+      <h2 id="ovTitle">대모험</h2>
+      <p id="ovText">쿠키를 모으고, 버그를 밟고, 스테이지 끝의 터미널까지 가요.<br>이동: ← → 또는 화면 버튼 · 점프: 스페이스 또는 점프 버튼</p>
+      <button class="go" id="go" type="button">시작</button>
+    </div>
+  </div>
+  <div class="pads" aria-hidden="true">
+    <div class="lpad">
+      <button class="pad" data-k="left" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M7 1 2 5l5 4z"/></svg></button>
+      <button class="pad" data-k="right" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M3 1l5 4-5 4z"/></svg></button>
+    </div>
+    <div class="rpad"><button class="pad jump" data-k="jump" type="button" tabindex="-1">점프</button></div>
+  </div>
+</div>
+<script>
+{
+const T = 16, VW = 320, VH = 240, ROWS = 15, STEP = 1 / 60;
+const G = 1150, JUMP = -430, MAXV = 120, ACC = 900, FRIC = 1000;
+const bodyRows = ['..########..', '..########..', '############', '############', '..########..', '..########..'];
+const legCols = [2, 4, 7, 9];
+const cookieDots = ['.##.', '#o##', '##o#', '.##.'];
+const heartRows = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+const bugRows = ['...#....#...', '....#..#....', '..########..', '.##########.', '.#ox####xo#.', '.##########.', '..########..', '...######...'];
+const LINES = {
+  start: ['출발!', '모험이다!', '가 보자!'], stomp: ['잡았다!', '내 거야!', '덮친다!'], hurt: ['아야!', '아파', '윽!'],
+  cookie: ['쿠키!!', '간식!', '맛있겠다'], fall: ['으앗!', '바닥 어디 갔어?!', '안 돼—'], clear: ['끝! ✨', '다 했다!', '짜잔, 끝!'],
+};
+
+// Stages: built with a few helpers so they are easy to read and edit.
+const STAGES = [
+  { sky: ['#f9ecd8', '#f6dfc3', '#f2d0ac'], sun: '#fff3d6', far: '#e8c9a2', near: '#d9b083', cloud: '#fffaf1',
+    dirt: '#6b4a36', dot: '#5a3d2c', moss: '#4d8a6f', mossDark: '#356552', w: 150, build: g => {
+      g.ground(0, 40); g.ground(44, 82); g.ground(87, 149); g.put(2, 12, 'P');
+      g.put(8, 9, 'ooo'); g.put(13, 9, 'C'); g.put(16, 9, 'BCBCB'); g.put(18, 5, 'C'); g.put(21, 12, 'e');
+      g.col(26, 11); g.put(30, 12, 'e'); g.col(34, 10); g.put(41, 9, 'ooo');
+      g.stairs(48, 4, 1); g.stairs(52, 4, -1);
+      g.put(60, 9, '===='); g.put(60, 7, 'oooo'); g.put(64, 12, 'e'); g.put(68, 12, 'e'); g.put(71, 12, '^^');
+      g.put(75, 9, 'BBCBB'); g.put(77, 5, 'o'); g.put(84, 10, '==');
+      g.put(92, 9, 'CBC'); g.put(96, 12, 'e'); g.put(99, 12, 'e');
+      g.put(102, 9, '======'); g.put(103, 7, 'oooo'); g.put(104, 5, 'BCB');
+      g.col(110, 11); g.put(113, 12, 'e'); g.col(116, 10); g.put(120, 12, '^^^'); g.put(124, 9, 'ooooo');
+      g.stairs(130, 6, 1); g.put(142, 12, 'G');
+    } },
+  { sky: ['#f4b98a', '#ec9a7a', '#c97a86'], sun: '#ffe0a8', far: '#a8697a', near: '#7e4f66', cloud: '#f8c9a8',
+    dirt: '#5a3a3a', dot: '#472c2e', moss: '#6b8f5a', mossDark: '#4b6b40', w: 165, build: g => {
+      g.ground(0, 25); g.ground(31, 55); g.ground(63, 90); g.ground(70, 78, 11); g.ground(96, 164); g.put(2, 12, 'P');
+      g.put(8, 9, 'BCB'); g.put(12, 12, 'e'); g.put(15, 12, 'e'); g.put(19, 8, 'ooo'); g.put(27, 10, '===');
+      g.col(35, 10); g.put(37, 12, 'e'); g.col(40, 9); g.put(39, 7, 'ooo');
+      g.put(45, 9, 'BBCBB'); g.put(45, 5, '====='); g.put(46, 4, 'ooo'); g.put(48, 12, 'e'); g.put(51, 12, 'e');
+      g.put(57, 11, '=='); g.put(60, 9, '=='); g.put(60, 7, 'oo'); g.put(74, 10, 'e'); g.put(82, 12, '^^^'); g.put(82, 9, 'ooo');
+      g.put(92, 9, '=='); g.put(100, 9, 'CBCBC'); g.put(103, 12, 'e'); g.put(106, 12, 'e'); g.put(109, 12, 'e');
+      g.put(114, 9, '===='); g.put(116, 8, 'e'); g.put(114, 6, 'oooo');
+      g.col(122, 11); g.put(122, 9, 'o'); g.col(126, 10); g.put(126, 8, 'o'); g.col(130, 9); g.put(130, 7, 'o');
+      g.put(136, 12, '^^^'); g.stairs(146, 5, 1); g.put(156, 12, 'G');
+    } },
+  { sky: ['#1d2340', '#262c52', '#323866'], sun: '#f3ecd2', far: '#2f3560', near: '#252a4c', cloud: '#3a4170', stars: true, ink: '#fff', shade: 'rgba(0,0,0,.45)',
+    dirt: '#3e3550', dot: '#2f2840', moss: '#4f7f8f', mossDark: '#365c69', w: 175, build: g => {
+      g.ground(0, 20); g.ground(27, 50); g.ground(58, 62); g.ground(68, 110); g.ground(119, 174); g.put(2, 12, 'P');
+      g.put(6, 9, 'ooo'); g.put(14, 12, 'e'); g.put(23, 10, '==');
+      g.put(30, 9, 'BCBCB'); g.put(32, 12, 'e'); g.put(35, 12, 'e'); g.put(38, 12, 'e'); g.put(41, 12, '^^'); g.put(45, 12, '^^'); g.col(48, 10);
+      g.put(52, 9, '=='); g.put(55, 7, '=='); g.put(55, 5, 'oo'); g.put(65, 10, '=');
+      g.put(72, 9, '======='); g.put(74, 8, 'e'); g.put(77, 8, 'e'); g.put(72, 5, 'CBCBCBC');
+      g.put(81, 12, 'e'); g.put(84, 12, 'e'); g.put(87, 12, 'e'); g.put(90, 12, '^^^'); g.put(96, 12, '^^^');
+      g.col(102, 11); g.col(106, 9); g.col(109, 9); g.put(112, 8, '=='); g.put(116, 10, '==');
+      g.put(123, 9, 'BBCBB'); g.put(125, 12, 'e'); g.put(128, 12, 'e'); g.put(131, 12, 'e'); g.put(134, 12, 'e');
+      g.put(138, 8, 'oooooo'); g.put(141, 12, '^^^'); g.stairs(150, 7, 1); g.put(166, 12, 'G');
+    } },
+];
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const buf = document.createElement('canvas'); buf.width = VW; buf.height = VH;
+const b = buf.getContext('2d');
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const solid = c => '#=BCU'.includes(c);
+
+let S, map, W, stage = 0, enemies = [], parts = [], bumps = {}, goal = null, cam = 0, t = 0;
+let state = 'title', hearts = 3, cookies = 0, cookiesAtStart = 0, bubble = null;
+const P = { x: 0, y: 0, w: 16, h: 14, vx: 0, vy: 0, face: 1, onGround: false, jumping: false, coyote: 0, buf: 0, inv: 0, dist: 0, safe: null };
+
+function load(i) {
+  stage = i; S = STAGES[i]; W = S.w;
+  const g = Array.from({ length: ROWS }, () => Array(W).fill('.'));
+  const api = {
+    ground(a, z, top = 13) { for (let x = a; x <= z; x++) for (let y = top; y < ROWS; y++) g[y][x] = '#'; },
+    put(x, y, s) { [...s].forEach((c, k) => { g[y][x + k] = c; }); },
+    col(x, top) { for (let y = top; y <= 12; y++) g[y][x] = '='; },
+    stairs(x, n, dir) { for (let k = 0; k < n; k++) api.col(x + k, 12 - (dir > 0 ? k : n - 1 - k)); },
+  };
+  S.build(api);
+  enemies = []; parts = []; bumps = {}; goal = null;
+  g.forEach((row, y) => row.forEach((c, x) => {
+    if (c === 'e') { enemies.push({ x: x * T + 1, y: (y + 1) * T - 10, w: 14, h: 10, vx: -28, vy: 0, dead: null, awake: false }); row[x] = '.'; }
+    if (c === 'P') { P.safe = { x: x * T, y: (y + 1) * T - P.h }; row[x] = '.'; }
+    if (c === 'G') { goal = { x, y }; row[x] = '.'; }
+  }));
+  map = g; cookiesAtStart = cookies;
+  Object.assign(P, { ...P.safe, vx: 0, vy: 0, face: 1, inv: 0, jumping: false, onGround: false });
+}
+const tileAt = (tx, ty) => tx < 0 || tx >= W ? '#' : ty < 0 || ty >= ROWS ? '.' : map[ty][tx];
+
+function moveX(o, dx) {
+  o.x += dx;
+  const y0 = Math.floor(o.y / T), y1 = Math.floor((o.y + o.h - .01) / T);
+  if (!dx) return false;
+  const tx = Math.floor((dx > 0 ? o.x + o.w - .01 : o.x) / T);
+  for (let y = y0; y <= y1; y++) if (solid(tileAt(tx, y))) { o.x = dx > 0 ? tx * T - o.w : (tx + 1) * T; o.vx = 0; return true; }
+  return false;
+}
+function moveY(o, dy, isPlayer) {
+  o.y += dy; o.onGround = false;
+  const x0 = Math.floor(o.x / T), x1 = Math.floor((o.x + o.w - .01) / T);
+  const ty = Math.floor((dy > 0 ? o.y + o.h - .01 : o.y) / T);
+  const hits = [];
+  for (let x = x0; x <= x1; x++) if (solid(tileAt(x, ty))) hits.push(x);
+  if (!hits.length) return;
+  if (dy > 0) { o.y = ty * T - o.h; o.vy = 0; o.onGround = true; return; }
+  o.y = (ty + 1) * T; o.vy = 0;
+  if (isPlayer) { const cx = (o.x + o.w / 2) / T - .5; bump(hits.reduce((a, x) => Math.abs(x - cx) < Math.abs(a - cx) ? x : a), ty); }
+}
+function bump(tx, ty) {
+  const c = map[ty][tx];
+  if (c === 'B') {
+    map[ty][tx] = '.'; sfx.brk();
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, -.5], [1, -.5]]) parts.push({ kind: 'brick', x: tx * T + 6, y: ty * T + 6, vx: dx * 60, vy: dy * 260, life: 1 });
+  } else if (c === 'C') {
+    map[ty][tx] = 'U'; cookies++; sfx.cookie(); say('cookie');
+    parts.push({ kind: 'pop', x: tx * T + 4, y: ty * T - 6, vx: 0, vy: -160, life: .45 });
+  } else sfx.thud();
+  bumps[tx + ',' + ty] = t;
+  for (const e of enemies) if (e.dead === null && e.x < (tx + 1) * T && e.x + e.w > tx * T && Math.abs(e.y + e.h - ty * T) < 3) kill(e, -200);
+}
+function kill(e, vy) { e.dead = .5; e.vy = vy; sfx.stomp(); parts.push({ kind: 'poof', x: e.x + 7, y: e.y + 5, vx: 0, vy: 0, life: .3 }); }
+function say(key) { bubble = { text: pick(LINES[key]), until: t + 1.3 }; }
+
+function hurt() {
+  if (P.inv > 0) return;
+  hearts--; P.inv = 1.5; P.vy = -230; P.vx = -P.face * 140; P.jumping = false; sfx.hurt(); say('hurt');
+  if (hearts <= 0) gameOver();
+}
+function fell() {
+  hearts--; sfx.hurt(); say('fall');
+  if (hearts <= 0) return gameOver();
+  Object.assign(P, { ...P.safe, vx: 0, vy: 0, inv: 2 });
+}
+
+function update(dt) {
+  t += dt;
+  const p = P, dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (dir) { p.vx += dir * ACC * dt; p.face = dir; }
+  else { const f = FRIC * dt; p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f; }
+  p.vx = Math.max(-MAXV, Math.min(MAXV, p.vx));
+  p.coyote = p.onGround ? .08 : p.coyote - dt;
+  if (keys.pressed) { p.buf = .12; keys.pressed = false; } else p.buf -= dt;
+  if (p.buf > 0 && p.coyote > 0) { p.vy = JUMP; p.buf = p.coyote = 0; p.jumping = true; sfx.jump(); }
+  if (p.jumping && !keys.jump && p.vy < -140) p.vy = -140;   // let go early = short hop
+  p.vy = Math.min(p.vy + G * dt, 520);
+  moveX(p, p.vx * dt); moveY(p, p.vy * dt, true);
+  if (p.onGround) p.jumping = false;
+  p.dist += Math.abs(p.vx) * dt; p.inv -= dt;
+  if (p.x < 0) { p.x = 0; p.vx = 0; }
+  const fy = Math.floor((p.y + p.h + 1) / T);
+  if (p.onGround && solid(tileAt(Math.floor((p.x + 1) / T), fy)) && solid(tileAt(Math.floor((p.x + p.w - 1) / T), fy))) p.safe = { x: p.x, y: p.y };
+
+  // cookies and spikes the pet overlaps
+  for (let ty = Math.floor(p.y / T); ty <= Math.floor((p.y + p.h - .01) / T); ty++)
+    for (let tx = Math.floor(p.x / T); tx <= Math.floor((p.x + p.w - .01) / T); tx++) {
+      const c = tileAt(tx, ty);
+      if (c === 'o') { map[ty][tx] = '.'; cookies++; sfx.cookie(); }
+      if (c === '^' && p.y + p.h > ty * T + 9) { hurt(); if (state === 'play') p.vy = -330; }
+    }
+  if (p.y > VH + 30) fell();
+  if (state !== 'play') return;
+
+  for (const e of enemies) {
+    if (e.dead !== null) { e.dead -= dt; continue; }
+    if (!e.awake) { if (e.x - cam > VW + 24) continue; e.awake = true; }
+    e.vy = Math.min(e.vy + G * dt, 520);
+    const v = e.vx; if (moveX(e, v * dt)) e.vx = -v;
+    moveY(e, e.vy * dt, false);
+    if (e.onGround) {
+      const fx = e.vx > 0 ? e.x + e.w + 1 : e.x - 1;
+      if (!solid(tileAt(Math.floor(fx / T), Math.floor((e.y + e.h + 2) / T)))) e.vx = -e.vx;
+    }
+    if (e.y > VH + 40) { e.dead = 0; continue; }
+    if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
+      if (p.vy > 0 && p.y + p.h - e.y < 9) { kill(e, 0); p.vy = keys.jump ? -400 : -240; p.jumping = keys.jump; say('stomp'); }
+      else hurt();
+    }
+  }
+  enemies = enemies.filter(e => e.dead === null || e.dead > 0);
+  for (const q of parts) { q.vy += G * .7 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; }
+  parts = parts.filter(q => q.life > 0);
+  cam = Math.max(0, Math.min(W * T - VW, p.x + p.w / 2 - VW * .4));
+  if (goal && p.x + p.w > goal.x * T + 5) clear();
+}
+
+// Drawing
+function px(rows, x, y, s, colors) {
+  rows.forEach((row, r) => [...row].forEach((ch, c) => { const col = colors[ch]; if (col) { b.fillStyle = col; b.fillRect(x + c * s, y + r * s, s, s); } }));
+}
+const cookieCol = { '#': '#d9a659', o: '#593319' };
+function bevel(x, y, base, hi, lo) { b.fillStyle = lo; b.fillRect(x, y, T, T); b.fillStyle = hi; b.fillRect(x, y, T - 2, T - 2); b.fillStyle = base; b.fillRect(x + 2, y + 2, T - 4, T - 4); }
+function drawTile(c, x, y, tx, ty) {
+  if (c === '#') {
+    b.fillStyle = S.dirt; b.fillRect(x, y, T, T);
+    b.fillStyle = S.dot; b.fillRect(x + (tx * 5 + ty * 3) % 11 + 1, y + (tx * 3 + ty * 7) % 9 + 5, 2, 2); b.fillRect(x + (tx * 7 + ty) % 9 + 5, y + (tx + ty * 5) % 6 + 2, 2, 2);
+    if (tileAt(tx, ty - 1) !== '#') { b.fillStyle = S.moss; b.fillRect(x, y, T, 4); b.fillRect(x + (tx * 7) % 12, y - 2, 2, 2); b.fillStyle = S.mossDark; b.fillRect(x, y + 4, T, 2); }
+  } else if (c === '=') bevel(x, y, '#c9b79c', '#eadfca', '#8a785f');
+  else if (c === 'B') {
+    b.fillStyle = '#3f4a56'; b.fillRect(x, y, T, T); b.fillStyle = '#6f8192';
+    for (const [a, bb, w] of [[1, 1, 6], [9, 1, 6], [0, 9, 3], [5, 9, 7], [14, 9, 2]]) b.fillRect(x + a, y + bb, w, 6);
+    b.fillStyle = '#93a4b4'; b.fillRect(x + 1, y + 1, 6, 1); b.fillRect(x + 9, y + 1, 6, 1); b.fillRect(x + 5, y + 9, 7, 1);
+  } else if (c === 'C') { bevel(x, y, '#e8b04a', '#ffd98a', '#9a6a22'); px(cookieDots, x + 4, y + 4, 2, cookieCol); }
+  else if (c === 'U') bevel(x, y, '#8a6a4a', '#a7896a', '#5c4530');
+  else if (c === '^') { b.fillStyle = '#cfd6dc'; for (const k of [0, 8]) for (let i = 0; i < 4; i++) b.fillRect(x + k + 3 - i, y + T - 8 + 2 * i, 2 + 2 * i, 2); }
+  else if (c === 'o') px(cookieDots, x + 4, y + 4 + Math.round(Math.sin(t * 4 + tx) * 1.5), 2, cookieCol);
+}
+function drawBg() {
+  const k = S.sky.length; S.sky.forEach((col, i) => { b.fillStyle = col; b.fillRect(0, Math.round(i * VH / k * .7), VW, VH); });
+  if (S.stars) { b.fillStyle = '#e8e4ff'; for (let i = 0; i < 46; i++) { const x = ((i * 97 + 13) - cam * .05) % VW; b.fillRect((x + VW) % VW, (i * 53) % 140, 1, 1 + (i % 5 === 0)); } }
+  b.fillStyle = S.sun; for (let dy = -12; dy <= 12; dy += 2) { const w = Math.round(Math.sqrt(144 - dy * dy)) * 2; b.fillRect(250 - w / 2, 46 + dy, w, 2); }
+  b.fillStyle = S.cloud;
+  for (let i = 0; i < 9; i++) { const x = Math.round(((i * 173 + 40) - cam * .2) % 560 + 560) % 560 - 120, y = 22 + (i * 37) % 60; b.fillRect(x, y + 6, 44, 8); b.fillRect(x + 8, y, 22, 6); b.fillRect(x + 28, y + 2, 10, 4); }
+  for (const [rate, col, base, amp] of [[.3, S.far, 104, 26], [.55, S.near, 64, 14]]) {
+    b.fillStyle = col;
+    for (let sx = 0; sx < VW; sx += 4) { const wx = sx + cam * rate, h = base + Math.round((Math.sin(wx / 61) * amp + Math.sin(wx / 23) * amp * .35) / 4) * 4; b.fillRect(sx, VH - h, 4, h); }
+  }
+}
+function drawPet() {
+  const p = P;
+  if (p.inv > 0 && Math.floor(t * 18) % 2) return;
+  const air = !p.onGround, x0 = Math.round(p.x - 4 - cam), bottom = Math.round(p.y + p.h - 2), top = bottom - 12;
+  b.fillStyle = '#d97857';
+  bodyRows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '#') b.fillRect(x0 + c * 2, top + (r - ((c < 2 || c > 9) && air ? 1 : 0)) * 2, 2, 2); }));
+  const frame = Math.floor(p.dist / 7) % 2, moving = Math.abs(p.vx) > 10;
+  legCols.forEach((c, i) => b.fillRect(x0 + c * 2, bottom, 2, air || (moving && i % 2 === frame) ? 1 : 2));
+  b.fillStyle = '#000';
+  const ey = air ? (p.vy < 0 ? -1 : 0) : 0, blink = t % 3.7 < .12;
+  for (const c of [3, 8]) { const X = x0 + (c + p.face * (moving || air ? 1 : 0)) * 2, Y = top + (1 + ey) * 2; b.fillRect(X, blink ? Y + 1 : Y, 2, blink ? 1 : 2); }
+}
+function drawBug(e) {
+  const x = Math.round(e.x - 1 - cam), y = Math.round(e.y);
+  if (e.dead !== null) { b.fillStyle = '#6c4f9e'; b.fillRect(x + 1, y + 6, 12, 4); b.fillStyle = '#fff'; b.fillRect(x + 3, y + 7, 2, 1); b.fillRect(x + 9, y + 7, 2, 1); return; }
+  px(bugRows, x, y, 1, { '#': '#6c4f9e', o: '#fff', x: '#111' });
+  b.fillStyle = '#3e2c60'; const f = Math.floor(t * 8) % 2;
+  for (const c of [2, 5, 8, 11]) b.fillRect(x + c - (f ? 1 : 0), y + 8, 1, 2);
+}
+function draw() {
+  drawBg();
+  const t0 = Math.floor(cam / T);
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = t0; tx <= t0 + VW / T + 1; tx++) {
+    const c = tileAt(tx, ty); if (c === '.') continue;
+    const bt = bumps[tx + ',' + ty], off = bt !== undefined && t - bt < .15 ? -Math.round(Math.sin((t - bt) / .15 * Math.PI) * 4) : 0;
+    drawTile(c, tx * T - Math.round(cam), ty * T + off, tx, ty);
+  }
+  if (goal) {
+    const x = goal.x * T - Math.round(cam), y = (goal.y - 1) * T;
+    b.fillStyle = '#2b2320'; b.fillRect(x - 2, y - 2, T + 4, 2 * T + 2); b.fillStyle = '#14100e'; b.fillRect(x, y, T, 2 * T);
+    b.fillStyle = '#d97857'; b.fillRect(x + 3, y + 6, 2, 2); b.fillRect(x + 5, y + 8, 2, 2); b.fillRect(x + 3, y + 10, 2, 2);
+    if (t % 1 < .55) b.fillRect(x + 8, y + 10, 5, 2);
+  }
+  enemies.forEach(drawBug);
+  for (const q of parts) {
+    const x = Math.round(q.x - cam), y = Math.round(q.y);
+    if (q.kind === 'brick') { b.fillStyle = '#6f8192'; b.fillRect(x, y, 4, 4); }
+    else if (q.kind === 'pop') px(cookieDots, x, y, 2, cookieCol);
+    else { b.fillStyle = '#fff'; const r = Math.round((.3 - q.life) * 30); b.fillRect(x - r, y, 2, 2); b.fillRect(x + r, y, 2, 2); b.fillRect(x, y - r, 2, 2); }
+  }
+  drawPet();
+  for (let i = 0; i < 3; i++) px(heartRows, 6 + i * 10, 6, 1, { '#': i < hearts ? '#e04a4a' : 'rgba(0,0,0,.35)' });
+  px(cookieDots, 6, 16, 2, cookieCol);
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(buf, 0, 0, cv.width, cv.height);
+  const s = cv.width / VW;
+  ctx.textBaseline = 'top'; ctx.font = `${Math.round(7 * s)}px "Press Start 2P", ui-monospace, monospace`;
+  const label = (txt, x, y, align) => { ctx.textAlign = align; ctx.fillStyle = S.shade || 'rgba(255,255,255,.7)'; ctx.fillText(txt, x * s + s, y * s + s); ctx.fillStyle = S.ink || '#2b2320'; ctx.fillText(txt, x * s, y * s); };
+  label('x' + cookies, 17, 17, 'left'); label('STAGE ' + (stage + 1), VW / 2, 7, 'center');
+  if (bubble && t < bubble.until && state === 'play') {
+    ctx.font = `700 ${Math.round(Math.max(13, 6.5 * s))}px system-ui,-apple-system,sans-serif`; ctx.textAlign = 'left';
+    const w = ctx.measureText(bubble.text).width + 18 * s / 3, h = 11 * s, cx = (P.x + P.w / 2 - cam) * s;
+    const bx = Math.max(4, Math.min(cv.width - w - 4, cx - w / 2)), by = Math.max(4, (P.y - 6) * s - h - 4 * s);
+    ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, w, h); ctx.fillRect(cx - s, by + h, 2 * s, 2 * s);
+    ctx.fillStyle = '#1a1a1a'; ctx.textBaseline = 'middle'; ctx.fillText(bubble.text, bx + 9 * s / 3, by + h / 2 + 1);
+  }
+}
+
+// Sound: short square-wave blips, made here (no audio files)
+let ac = null, muted = false;
+function tone(f1, f2, d, type = 'square', vol = .07, at = 0) {
+  if (!ac || muted) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s0 = ac.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(f1, s0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s0 + d);
+  g.gain.setValueAtTime(vol, s0); g.gain.exponentialRampToValueAtTime(.001, s0 + d);
+  o.connect(g).connect(ac.destination); o.start(s0); o.stop(s0 + d);
+}
+const sfx = {
+  jump: () => tone(260, 540, .14), thud: () => tone(140, 90, .06, 'triangle', .1), brk: () => tone(180, 50, .16),
+  cookie: () => [784, 1047, 1319].forEach((f, i) => tone(f, 0, .07, 'triangle', .09, i * .045)),
+  stomp: () => tone(330, 90, .12), hurt: () => tone(520, 110, .32, 'sawtooth', .06),
+  clear: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0, .14, 'square', .06, i * .11)),
+};
+$('mute').addEventListener('click', () => { muted = !muted; $('mute').classList.toggle('off', muted); });
+
+// Screens
+const ov = $('ov');
+let onGo = null;
+function show(title, text, btn, fn) { $('ovTitle').textContent = title; $('ovText').textContent = text; $('go').textContent = btn; onGo = fn; ov.hidden = false; $('go').focus(); }
+$('go').addEventListener('click', () => {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+  ov.hidden = true; state = 'play'; (onGo || (() => {}))(); say('start');
+});
+function clear() {
+  state = 'clear'; sfx.clear(); say('clear');
+  const last = stage === STAGES.length - 1;
+  show(last ? '모든 스테이지 클리어!' : `스테이지 ${stage + 1} 클리어!`,
+    last ? `쿠키 ${cookies}개를 모았어요. 정말 잘했어요!` : `지금까지 쿠키 ${cookies}개. 다음은 더 어려워요.`,
+    last ? '처음부터' : '다음 스테이지',
+    () => { hearts = 3; if (last) { cookies = 0; load(0); } else load(stage + 1); });
+}
+function gameOver() {
+  state = 'over';
+  show('아야… 다시 해 볼까?', `스테이지 ${stage + 1}을 처음부터 다시 해요.`, '다시 하기', () => { hearts = 3; cookies = cookiesAtStart; load(stage); });
+}
+
+// Input: keyboard and the on-screen pads
+const keys = { left: false, right: false, jump: false, pressed: false };
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump' };
+const press = k => { if (k === 'jump' && !keys.jump) keys.pressed = true; keys[k] = true; };
+addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (!k || !ov.hidden) return; e.preventDefault(); press(k); });
+addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
+document.querySelectorAll('[data-k]').forEach(btn => {
+  const k = btn.dataset.k;
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); press(k); btn.classList.add('on'); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(ev, () => { keys[k] = false; btn.classList.remove('on'); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+addEventListener('blur', () => { keys.left = keys.right = keys.jump = false; });
+
+const fit = new ResizeObserver(() => { const d = window.devicePixelRatio || 1; cv.width = Math.round(cv.clientWidth * d); cv.height = Math.round(cv.clientHeight * d); });
+fit.observe(cv);
+
+load(0);
+let last = 0, acc = 0;
+function frame(ms) {
+  const dt = Math.min(.1, (ms - (last || ms)) / 1000); last = ms;
+  if (state === 'play') { acc += dt; while (acc >= STEP && state === 'play') { update(STEP); acc -= STEP; } } else { acc = 0; t += dt; }
+  if (cv.width) draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
