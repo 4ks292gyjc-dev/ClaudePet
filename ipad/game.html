@@ -18,23 +18,23 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:#17130f;color:#f3e9da;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
-  display:grid;place-items:center;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  display:grid;place-items:center;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .wrap{display:grid;gap:18px;align-items:center;justify-items:center;grid-template-areas:"screen" "pads"}
 .screen{grid-area:screen;position:relative;aspect-ratio:4/3;width:min(calc(100vw - 24px),calc((100dvh - 230px) * 4 / 3));
   border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 0 6px #2a231c,0 0 0 8px #3d3329,0 20px 44px rgba(0,0,0,.55)}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
 .pads{grid-area:pads;display:flex;justify-content:space-between;align-items:center;width:min(calc(100vw - 32px),620px)}
-.lpad{display:flex;gap:14px}
-.pad{touch-action:none;width:78px;height:78px;border-radius:50%;border:2px solid #4a3d31;background:#2f2720;color:#f3e9da;
+.lpad{display:flex;gap:10px}
+.pad{width:80px;height:80px;border-radius:50%;border:2px solid #4a3d31;background:#2f2720;color:#f3e9da;
   display:grid;place-items:center;font:700 17px/1 system-ui,-apple-system,sans-serif;box-shadow:0 5px 0 #0e0b09;padding:0}
 .pad.on{background:#d97857;border-color:#d97857;transform:translateY(3px);box-shadow:0 2px 0 #0e0b09}
 .pad svg{width:28px;height:28px;fill:currentColor}
-.jump{width:96px;height:96px;background:#3a2c24;border-color:#6b4a36}
+.jump{width:104px;height:104px;background:#3a2c24;border-color:#6b4a36}
 @media (orientation:landscape){
-  .wrap{grid-template-areas:"l screen r";grid-template-columns:auto auto auto;gap:22px}
-  .screen{width:auto;height:min(calc(100dvh - 32px),calc((100vw - 330px) * 3 / 4))}
-  .pads{display:contents}.lpad{grid-area:l;flex-direction:column}.rpad{grid-area:r}
+  .wrap{grid-template-areas:"l screen r";grid-template-columns:1fr auto 1fr;width:100vw;gap:10px}
+  .screen{width:auto;height:min(calc(100dvh - 32px),calc((100vw - 400px) * 3 / 4))}
+  .pads{display:contents}.lpad,.rpad{align-self:end;margin-bottom:12dvh}.lpad{grid-area:l}.rpad{grid-area:r}
 }
 @media (pointer:fine){
   .pads{display:none}.wrap{grid-template-areas:"screen";grid-template-columns:auto}
@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-acti
 .go{margin-top:8px;font:800 18px/1 system-ui,-apple-system,sans-serif;color:#fff;background:#d97857;border:0;border-radius:10px;
   min-height:50px;padding:0 30px;box-shadow:0 5px 0 #8f4a33;cursor:pointer}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8f4a33}
-.go:focus-visible,.mute:focus-visible,.pad:focus-visible{outline:3px solid #f3e9da;outline-offset:3px}
+.go:focus-visible,.mute:focus-visible{outline:3px solid #f3e9da;outline-offset:3px}
 .mute{position:absolute;top:6px;right:6px;width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.28);color:#fff;
   font:700 18px/1 system-ui,sans-serif;cursor:pointer}
 .mute.off{text-decoration:line-through;opacity:.6}
@@ -69,11 +69,11 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-acti
     </div>
   </div>
   <div class="pads" aria-hidden="true">
-    <div class="lpad">
-      <button class="pad" data-k="left" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M7 1 2 5l5 4z"/></svg></button>
-      <button class="pad" data-k="right" type="button" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M3 1l5 4-5 4z"/></svg></button>
+    <div class="lpad" id="dpad">
+      <div class="pad" id="pad-left"><svg viewBox="0 0 10 10"><path d="M7 1 2 5l5 4z"/></svg></div>
+      <div class="pad" id="pad-right"><svg viewBox="0 0 10 10"><path d="M3 1l5 4-5 4z"/></svg></div>
     </div>
-    <div class="rpad"><button class="pad jump" data-k="jump" type="button" tabindex="-1">점프</button></div>
+    <div class="rpad"><div class="pad jump" id="pad-jump">점프</div></div>
   </div>
 </div>
 <script>
@@ -395,13 +395,27 @@ const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
 const press = k => { if (k === 'jump' && !keys.jump) keys.pressed = true; keys[k] = true; };
 addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (!k || !ov.hidden) return; e.preventDefault(); press(k); });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
-document.querySelectorAll('[data-k]').forEach(btn => {
-  const k = btn.dataset.k;
-  btn.addEventListener('pointerdown', e => { e.preventDefault(); press(k); btn.classList.add('on'); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(ev, () => { keys[k] = false; btn.classList.remove('on'); });
-  btn.addEventListener('contextmenu', e => e.preventDefault());
+// Touch: anywhere outside the game screen counts. A finger that lands on the left half moves
+// (left or right of the arrow pad's centre, and it can slide across); one on the right half jumps.
+const touches = new Map();
+const dir = x => { const r = $('dpad').getBoundingClientRect(); return x < r.left + r.width / 2 ? 'left' : 'right'; };
+function syncTouch() {
+  const held = new Set(touches.values());
+  if (held.has('jump') && !keys.jump) keys.pressed = true;
+  for (const k of ['left', 'right', 'jump']) { keys[k] = held.has(k); $('pad-' + k).classList.toggle('on', held.has(k)); }
+}
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || e.target.closest('.screen')) return;
+  e.preventDefault();
+  touches.set(e.pointerId, e.clientX < innerWidth / 2 ? dir(e.clientX) : 'jump'); syncTouch();
 });
-addEventListener('blur', () => { keys.left = keys.right = keys.jump = false; });
+document.addEventListener('pointermove', e => {
+  const k = touches.get(e.pointerId);
+  if (k && k !== 'jump') { touches.set(e.pointerId, dir(e.clientX)); syncTouch(); }
+});
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (touches.delete(e.pointerId)) syncTouch(); });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('.screen')) e.preventDefault(); });
+addEventListener('blur', () => { touches.clear(); syncTouch(); });
 
 const fit = new ResizeObserver(() => { const d = window.devicePixelRatio || 1; cv.width = Math.round(cv.clientWidth * d); cv.height = Math.round(cv.clientHeight * d); });
 fit.observe(cv);
