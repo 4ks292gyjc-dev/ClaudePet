@@ -10,75 +10,57 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <style>
 /* VOICE: cheerful 8-bit side-scroller, original world, the pet is the hero.
-   IDEA: a handheld console: a framed pixel screen with chunky touch buttons around it.
-   PICTURE: the game screen itself, 4:3, as big as the device allows.
+   IDEA: a handheld game that is all screen: the world fills the device, controls float over it.
+   PICTURE: the full-bleed game view; the visible width follows the device's shape.
    COLOUR and TYPE: Claude orange pet; each stage its own sky (day, dusk, night); Press Start 2P for numbers.
-   LAYOUT: landscape = buttons left and right of the screen; portrait = buttons under it; mouse = screen only. */
+   LAYOUT: left half = floating joystick, right half = jump; mouse users get the keyboard. */
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#17130f;color:#f3e9da;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
-  display:grid;place-items:center;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.wrap{display:grid;gap:18px;align-items:center;justify-items:center;grid-template-areas:"screen" "pads"}
-.screen{grid-area:screen;position:relative;aspect-ratio:4/3;width:min(calc(100vw - 24px),calc((100dvh - 230px) * 4 / 3));
-  border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 0 6px #2a231c,0 0 0 8px #3d3329,0 20px 44px rgba(0,0,0,.55)}
-canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
-.pads{grid-area:pads;display:flex;justify-content:space-between;align-items:center;width:min(calc(100vw - 32px),620px)}
-.lpad{display:flex;gap:10px}
-.pad{width:80px;height:80px;border-radius:50%;border:2px solid #4a3d31;background:#2f2720;color:#f3e9da;
-  display:grid;place-items:center;font:700 17px/1 system-ui,-apple-system,sans-serif;box-shadow:0 5px 0 #0e0b09;padding:0}
-.pad.on{background:#d97857;border-color:#d97857;transform:translateY(3px);box-shadow:0 2px 0 #0e0b09}
-.pad svg{width:28px;height:28px;fill:currentColor}
-.jump{width:104px;height:104px;background:#3a2c24;border-color:#6b4a36}
-@media (orientation:landscape){
-  .wrap{grid-template-areas:"l screen r";grid-template-columns:1fr auto 1fr;width:100vw;gap:10px}
-  .screen{width:auto;height:min(calc(100dvh - 32px),calc((100vw - 400px) * 3 / 4))}
-  .pads{display:contents}.lpad,.rpad{align-self:end;margin-bottom:12dvh}.lpad{grid-area:l}.rpad{grid-area:r}
-}
-@media (pointer:fine){
-  .pads{display:none}.wrap{grid-template-areas:"screen";grid-template-columns:auto}
-  .screen{width:auto;height:min(calc(100dvh - 40px),calc((100vw - 40px) * 3 / 4))}
-}
-.ov{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:20px;
+body{margin:0;background:#000;color:#f3e9da;font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
+  overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated}
+.stick{position:fixed;left:0;top:0;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;pointer-events:none;
+  border:3px solid rgba(255,255,255,.55);background:rgba(20,15,12,.18);opacity:.4;transition:opacity .15s}
+.stick.on{opacity:.95}
+.knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:rgba(217,120,87,.9);
+  box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.jumpHint{position:fixed;right:calc(env(safe-area-inset-right) + 40px);bottom:calc(env(safe-area-inset-bottom) + 40px);width:110px;height:110px;
+  border-radius:50%;border:3px solid rgba(255,255,255,.55);background:rgba(20,15,12,.18);display:grid;place-items:center;
+  font:800 18px/1 system-ui,-apple-system,sans-serif;color:#fff;opacity:.4;pointer-events:none;transition:opacity .15s}
+.jumpHint.on{opacity:.95;background:rgba(217,120,87,.75)}
+@media (pointer:fine){.stick,.jumpHint{display:none}}
+.ov{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:20px;
   background:rgba(14,11,9,.74)}
 .ov[hidden]{display:none}
-.ov h1{margin:0;font:400 clamp(18px,4.2vw,34px)/1.3 "Press Start 2P",monospace;color:#d97857;text-shadow:0 4px 0 #5a2e20}
-.ov h2{margin:0;font-size:clamp(20px,3.2vw,28px);font-weight:800}
-.ov p{margin:0;max-width:34em;font-size:clamp(14px,1.9vw,17px);color:#e3d6c3;text-wrap:balance}
+.ov h1{margin:0;font:400 clamp(20px,4.2vw,40px)/1.3 "Press Start 2P",monospace;color:#d97857;text-shadow:0 4px 0 #5a2e20}
+.ov h2{margin:0;font-size:clamp(20px,3.2vw,30px);font-weight:800}
+.ov p{margin:0;max-width:34em;font-size:clamp(15px,1.9vw,18px);color:#e3d6c3;text-wrap:balance}
 .go{margin-top:8px;font:800 18px/1 system-ui,-apple-system,sans-serif;color:#fff;background:#d97857;border:0;border-radius:10px;
   min-height:50px;padding:0 30px;box-shadow:0 5px 0 #8f4a33;cursor:pointer}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8f4a33}
 .go:focus-visible,.mute:focus-visible{outline:3px solid #f3e9da;outline-offset:3px}
-.mute{position:absolute;top:6px;right:6px;width:44px;height:44px;border-radius:10px;border:0;background:rgba(0,0,0,.28);color:#fff;
-  font:700 18px/1 system-ui,sans-serif;cursor:pointer}
+.mute{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;
+  border-radius:10px;border:0;background:rgba(0,0,0,.28);color:#fff;font:700 18px/1 system-ui,sans-serif;cursor:pointer}
 .mute.off{text-decoration:line-through;opacity:.6}
-@media (prefers-reduced-motion:reduce){.pad.on,.go:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.go:active{transform:none}.stick,.jumpHint{transition:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="screen">
-    <canvas id="c" aria-label="ClaudePet 대모험 게임 화면"></canvas>
-    <button class="mute" id="mute" type="button" aria-label="소리 끄기/켜기">♪</button>
-    <div class="ov" id="ov">
-      <h1>ClaudePet</h1>
-      <h2 id="ovTitle">대모험</h2>
-      <p id="ovText">쿠키를 모으고, 버그를 밟고, 스테이지 끝의 터미널까지 가요.<br>이동: ← → 또는 화면 버튼 · 점프: 스페이스 또는 점프 버튼</p>
-      <button class="go" id="go" type="button">시작</button>
-    </div>
-  </div>
-  <div class="pads" aria-hidden="true">
-    <div class="lpad" id="dpad">
-      <div class="pad" id="pad-left"><svg viewBox="0 0 10 10"><path d="M7 1 2 5l5 4z"/></svg></div>
-      <div class="pad" id="pad-right"><svg viewBox="0 0 10 10"><path d="M3 1l5 4-5 4z"/></svg></div>
-    </div>
-    <div class="rpad"><div class="pad jump" id="pad-jump">점프</div></div>
-  </div>
+<canvas id="c" aria-label="ClaudePet 대모험 게임 화면"></canvas>
+<div class="stick" id="stick" aria-hidden="true"><div class="knob" id="knob"></div></div>
+<div class="jumpHint" id="jumpHint" aria-hidden="true">점프</div>
+<button class="mute" id="mute" type="button" aria-label="소리 끄기/켜기">♪</button>
+<div class="ov" id="ov">
+  <h1>ClaudePet</h1>
+  <h2 id="ovTitle">대모험</h2>
+  <p id="ovText">쿠키를 모으고, 버그를 밟고, 스테이지 끝의 터미널까지 가요.<br>왼쪽 절반: 조이스틱으로 이동 · 오른쪽 절반: 아무 데나 누르면 점프<br>키보드: ← → 이동, 스페이스 점프</p>
+  <button class="go" id="go" type="button">시작</button>
 </div>
 <script>
 {
-const T = 16, VW = 320, VH = 240, ROWS = 15, STEP = 1 / 60;
+const T = 16, VH = 240, ROWS = 15, STEP = 1 / 60;
+let VW = 320;   // visible width in game pixels; follows the screen's shape (see fit)
 const G = 1150, JUMP = -430, MAXV = 120, ACC = 900, FRIC = 1000;
 const bodyRows = ['..########..', '..########..', '############', '############', '..########..', '..########..'];
 const legCols = [2, 4, 7, 9];
@@ -283,7 +265,7 @@ function drawTile(c, x, y, tx, ty) {
 function drawBg() {
   const k = S.sky.length; S.sky.forEach((col, i) => { b.fillStyle = col; b.fillRect(0, Math.round(i * VH / k * .7), VW, VH); });
   if (S.stars) { b.fillStyle = '#e8e4ff'; for (let i = 0; i < 46; i++) { const x = ((i * 97 + 13) - cam * .05) % VW; b.fillRect((x + VW) % VW, (i * 53) % 140, 1, 1 + (i % 5 === 0)); } }
-  b.fillStyle = S.sun; for (let dy = -12; dy <= 12; dy += 2) { const w = Math.round(Math.sqrt(144 - dy * dy)) * 2; b.fillRect(250 - w / 2, 46 + dy, w, 2); }
+  b.fillStyle = S.sun; for (let dy = -12; dy <= 12; dy += 2) { const w = Math.round(Math.sqrt(144 - dy * dy)) * 2; b.fillRect(VW - 70 - w / 2, 46 + dy, w, 2); }
   b.fillStyle = S.cloud;
   for (let i = 0; i < 9; i++) { const x = Math.round(((i * 173 + 40) - cam * .2) % 560 + 560) % 560 - 120, y = 22 + (i * 37) % 60; b.fillRect(x, y + 6, 44, 8); b.fillRect(x + 8, y, 22, 6); b.fillRect(x + 28, y + 2, 10, 4); }
   for (const [rate, col, base, amp] of [[.3, S.far, 104, 26], [.55, S.near, 64, 14]]) {
@@ -337,7 +319,7 @@ function draw() {
 
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(buf, 0, 0, cv.width, cv.height);
-  const s = cv.width / VW;
+  const s = cv.height / VH;
   ctx.textBaseline = 'top'; ctx.font = `${Math.round(7 * s)}px "Press Start 2P", ui-monospace, monospace`;
   const label = (txt, x, y, align) => { ctx.textAlign = align; ctx.fillStyle = S.shade || 'rgba(255,255,255,.7)'; ctx.fillText(txt, x * s + s, y * s + s); ctx.fillStyle = S.ink || '#2b2320'; ctx.fillText(txt, x * s, y * s); };
   label('x' + cookies, 17, 17, 'left'); label('STAGE ' + (stage + 1), VW / 2, 7, 'center');
@@ -395,29 +377,46 @@ const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
 const press = k => { if (k === 'jump' && !keys.jump) keys.pressed = true; keys[k] = true; };
 addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (!k || !ov.hidden) return; e.preventDefault(); press(k); });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
-// Touch: anywhere outside the game screen counts. A finger that lands on the left half moves
-// (left or right of the arrow pad's centre, and it can slide across); one on the right half jumps.
-const touches = new Map();
-const dir = x => { const r = $('dpad').getBoundingClientRect(); return x < r.left + r.width / 2 ? 'left' : 'right'; };
-function syncTouch() {
-  const held = new Set(touches.values());
-  if (held.has('jump') && !keys.jump) keys.pressed = true;
-  for (const k of ['left', 'right', 'jump']) { keys[k] = held.has(k); $('pad-' + k).classList.toggle('on', held.has(k)); }
+// Touch: a floating joystick on the left half (it appears where the thumb lands and follows it),
+// and the whole right half is the jump button. Buttons and the menu screens keep their own taps.
+const stickEl = $('stick'), knob = $('knob'), R = 52, DEAD = 12;
+const stick = { id: null, x: 0, y: 0 }, jumps = new Set();
+function placeStick(x, y) { stick.x = x; stick.y = y; stickEl.style.transform = `translate(${x}px,${y}px)`; }
+function homeStick() { placeStick(Math.max(110, innerWidth * .12), innerHeight - Math.max(110, innerHeight * .2)); knob.style.transform = ''; }
+function moveStick(cx, cy) {
+  let dx = cx - stick.x;
+  if (Math.abs(dx) > R) placeStick(cx - Math.sign(dx) * R, stick.y), dx = Math.sign(dx) * R;   // base trails the thumb
+  const dy = Math.max(-R, Math.min(R, cy - stick.y));
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+  keys.left = dx < -DEAD; keys.right = dx > DEAD;
 }
 document.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'mouse' || e.target.closest('.screen')) return;
+  if (e.pointerType === 'mouse' || e.target.closest('button') || !ov.hidden) return;
   e.preventDefault();
-  touches.set(e.pointerId, e.clientX < innerWidth / 2 ? dir(e.clientX) : 'jump'); syncTouch();
+  if (e.clientX < innerWidth / 2) {
+    if (stick.id !== null) return;
+    stick.id = e.pointerId; stickEl.classList.add('on'); placeStick(e.clientX, e.clientY); moveStick(e.clientX, e.clientY);
+  } else {
+    if (!keys.jump) keys.pressed = true;
+    jumps.add(e.pointerId); keys.jump = true; $('jumpHint').classList.add('on');
+  }
 });
-document.addEventListener('pointermove', e => {
-  const k = touches.get(e.pointerId);
-  if (k && k !== 'jump') { touches.set(e.pointerId, dir(e.clientX)); syncTouch(); }
-});
-for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (touches.delete(e.pointerId)) syncTouch(); });
-document.addEventListener('contextmenu', e => { if (!e.target.closest('.screen')) e.preventDefault(); });
-addEventListener('blur', () => { touches.clear(); syncTouch(); });
+document.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e.clientX, e.clientY); });
+function lift(id) {
+  if (id === stick.id) { stick.id = null; keys.left = keys.right = false; stickEl.classList.remove('on'); homeStick(); }
+  if (jumps.delete(id) && !jumps.size) { keys.jump = false; $('jumpHint').classList.remove('on'); }
+}
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => lift(e.pointerId));
+document.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => { lift(stick.id); [...jumps].forEach(lift); keys.left = keys.right = keys.jump = false; });
 
-const fit = new ResizeObserver(() => { const d = window.devicePixelRatio || 1; cv.width = Math.round(cv.clientWidth * d); cv.height = Math.round(cv.clientHeight * d); });
+const fit = new ResizeObserver(() => {
+  const d = window.devicePixelRatio || 1;
+  cv.width = Math.round(cv.clientWidth * d); cv.height = Math.round(cv.clientHeight * d);
+  VW = Math.max(180, Math.min(720, Math.round(VH * cv.clientWidth / cv.clientHeight)));   // fill the screen: show more or less level sideways
+  buf.width = VW;
+  if (stick.id === null) homeStick();
+});
 fit.observe(cv);
 
 load(0);
