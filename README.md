@@ -13,6 +13,10 @@ Download the latest files from **Releases**.
   The app isn't signed: the first time, right-click → Open.
 - **Windows** — run `ClaudePet-Setup.exe` (no admin needed). The installer can add the
   Claude Code hooks and start the pet with Windows. SmartScreen may warn: More info → Run anyway.
+- **iPad / iPhone** — open `ipad/index.html` from a web address (for example GitHub Pages) in Safari,
+  then Share → Add to Home Screen. The pet lives inside that page only: iPadOS lets no app draw over
+  other apps, so window riding, app/typing reactions and Claude Code reactions are desktop-only.
+  After editing `lines.json`, run `./build-ipad.sh` to copy the lines into the page.
 
 The pet checks for new releases every few hours and offers **Update** in its menu
 (right-click the pet, or the menu-bar / tray icon). Updates are checked against `SHA256SUMS.txt`.

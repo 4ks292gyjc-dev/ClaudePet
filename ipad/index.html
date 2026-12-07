@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ClaudePet">
+<meta name="theme-color" content="#f5f0e8">
+<title>ClaudePet</title>
+<style>
+/* VOICE: playful, warm, quiet; the pet is the star.
+   IDEA: a tiny desktop: app windows float, the pet walks on them like on the Mac.
+   PICTURE: the full-screen scene itself, pixel pet at the centre of attention.
+   COLOUR and TYPE: Claude orange #d97857 pet on warm paper; system font, two sizes.
+   LAYOUT: canvas fills the screen; slim top bar with controls; a desk band at the bottom holds the hint. */
+/* Plain colours, not light-dark(): the canvas reads these variables and cannot parse light-dark(). */
+:root{color-scheme:light;--bg:#f5f0e8;--ink:#2b2925;--muted:#7a7368;--card:#fff;--bar:#ebe5da;--line:#e3ddd2;--desk:#e6dccb;--deskEdge:#cfc2ab;--accent:#d97857}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1d1c1a;--ink:#ece8e1;--muted:#a39d92;--card:#2c2b28;--bar:#3a3834;--line:#45423d;--desk:#2a2724;--deskEdge:#3b3732}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1d1c1a;--ink:#ece8e1;--muted:#a39d92;--card:#2c2b28;--bar:#3a3834;--line:#45423d;--desk:#2a2724;--deskEdge:#3b3732}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Hiragino Sans",sans-serif;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) 8px calc(env(safe-area-inset-left) + 16px);pointer-events:none}
+header>*{pointer-events:auto}
+h1{font-size:20px;font-weight:700;margin:0 auto 0 0;letter-spacing:-.01em}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button{background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#hint{position:fixed;left:0;right:0;bottom:0;margin:0;text-align:center;font-size:14px;color:var(--muted);
+  padding:0 calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 16px);pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="ClaudePet"></canvas>
+<header>
+  <h1>ClaudePet</h1>
+  <button id="cookie" type="button">쿠키 주기</button>
+  <select id="lang" aria-label="Language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select>
+</header>
+<p id="hint"></p>
+<script>
+{
+// Lines are copied from ../lines.json by ./build-ipad.sh (same text as the desktop app).
+const L = /*LINES*/{"en":{"morning":["Good morning!","Morning! Coffee first?","Rise and shine!","New day, new bugs!"],"afternoon":["Hi there!","Hello hello!","Afternoon~","Oh hey, it's you!"],"evening":["Good evening!","Evening~","Long day?","Still going, huh?"],"night":["It's so late...","Shouldn't you be asleep?","Night owl mode!","Midnight snack?"],"chatter":["Hmm...","What to do...","Nice view up here.","Bored~","Beep boop.","La la la~","I like it here.","Is it lunch yet?","Pixels are comfy.","*hums*","Thinking about tokens...","Do windows dream?","I could use a cookie.","Just vibing.","Exploring!","So many windows!","Hello, world!","Ctrl+Z my life.","Feeling crabby~","404: plans not found."],"startle":["Eek!","Yikes!","Hey!","Whoa!","Don't scare me!","Jeez!","Too fast!"],"pet":["♥","Hehe~","That tickles!","More please!","Aww~","♥ ♥","Best human!"],"purr":["Purrr~ ♥","So cozy...","Don't stop~","Mmm, happy."],"grab":["Whoa!","Put me down!","Up we go!","Wheee~","Where are we going?","I'm flying!","Careful!"],"throwHard":["WHEEEE!","AAAAAH!","To infinity!","Yeet!"],"throw":["Wheee!","I can fly!","Woo-hoo!","Weee~"],"putDown":["Phew.","Thanks!","Home sweet home.","Nice spot.","Solid ground!"],"dizzy":["@_@","@_@ dizzy...","Everything's spinning...","Whoa... stars..."],"recover":["I'm okay!","Again! Again!","Room's spinning...","Totally fine.","Never doing that again."],"fallOff":["Whoa!","Hey!!","Nooo—","Where'd it go?!","My floor!","Rude!"],"landHard":["Oof!","Ouch!","Nailed it... sort of.","Ow ow ow.","Ten out of ten landing."],"bonk":["Bonk!","Ow, wall!","Who put that there?"],"head":["Ouch, my head!","Ceiling!","Bonk!"],"newWindow":["Ooh, new window!","What's that?","Hello, window!","A new place to explore!","New neighbor!"],"bigWindow":["Hey, I need room!","So big!","Where do I stand now?","Whoa, it's huge!"],"appLaunch":["Welcome, %@!","%@ is here!","Hi, %@!","Oh, %@ just woke up."],"appQuit":["Bye bye!","See ya!","And it's gone.","Farewell, app.","Poof!"],"wake":["!","Huh? I'm up!","5 more minutes...","I wasn't sleeping!","Whuh?"],"sleep":["Zzz...","Nap time.","*yawn* night...","So sleepy..."],"back":["You're back!","Missed you!","Welcome back!"],"wave":["Hi!","Oh, hey!","There you are!","Hello again!","Yoo-hoo!"],"run":["Zoom!","Gotta go fast!","Wheee!","Nyoom!","Race you!"],"jump":["Hup!","Boing!","Here I go!","Jump!","Yah!"],"peek":["Whoa, so high...","Don't look down!","Long way down.","Gulp.","Is that the floor?"],"hang":["Whoa whoa!","Hanging in there!","Help?","Just hanging out.","Grip... grip..."],"climbUp":["Hup!","Made it!","Easy!","Ta-da!"],"drop":["Bye!","Geronimo!","Wheee!","Cannonball!"],"climb":["Climbing!","Up I go!","Spider mode!","Grip, grip...","Almost there..."],"climbDown":["Going down~","Carefully...","One step at a time."],"explore":["Let's go over there!","Adventure time!","What's over there?","Exploring!","Road trip!"],"flip":["Watch this!","Hup!","Backflip!","Check this out!"],"flipLand":["Ta-da!","Stuck it!","Ten points!","Did you see that?!"],"dance":["♪","♪♫","La la~","Dance break!","Groovy~"],"stretch":["Mmmm~","*stretch*","Ahh, better.","Stretchy!"],"yawn":["*yawn*","So sleepy...","Mmh..."],"pounce":["Pounce!","Gotcha!","Mine!","Hiyah!"],"gotcha":["Gotcha?","Almost!","So close!","Come here!"],"curious":["What's over there?","Ooh?","Whatcha pointing at?","Let me see!"],"click":["Busy busy!","Click click click!","Calm down~","So many clicks!"],"scroll":["Wheee, scrolling!","So much to read...","Doomscrolling?","Scroll scroll scroll~"],"copy":["Copied!","Got it!","In the clipboard!"],"paste":["Pasted!","Plop!","There it is!"],"undo":["Undo!","Oops?","Never happened.","Rewind!"],"save":["Saved!","Safe and sound.","Good habit!"],"screenshot":["Cheese! 📸","Get my good side!","Say cheese!"],"enter":["Sent!","Enter!","Off it goes!","Boom, done."],"backspace":["Oops?","Delete delete...","Typo?","Backspace party."],"typeFast":["So fast!","Clack clack clack!","Fingers on fire!","Speedy!"],"typing":["Tap tap tap","Typing~","What're you writing?","Ooh, words!","Don't mind me."],"food":["Food?!","Is that for me?","Snack!"],"foodLand":["Mine!","Cookie!!","Coming!"],"eat":["Yum! ♥","Nom nom nom","Delicious!","More please!","Crunchy!"],"done":["Done! ✨","All done!","Finished!","Ta-da! Done!","Nailed it!"],"waiting":["Need you! 👀","Your turn!","Psst, over here!","Waiting on you~"],"chat":["Yes?","What's up?","Talk to me!","I'm all ears!"],"music":["Music! ♪","Play something good!","Dance time ♫","Turn it up!"],"browser":["Surfing the web!","Find anything cool?","Browsing~","Too many tabs?"],"code":["Let's code!","Ship it!","No bugs today, ok?","Need a hand?","git push --force? jk"],"chatApp":["Who're you talking to?","Say hi for me!","Gossip time?"],"game":["Game time?! Me too!","GG!","Can I play?","Go win!"],"self":["That's me!","You called?","Hi, it's me!"],"files":["Looking for something?","Files, files...","Lost something?"],"writing":["Writing something?","Dear diary...","Write me in it!"],"call":["Hi everyone!","Am I on camera?","Should I hide?"],"app":["%@!","Oh, %@.","Let's do %@!","%@ time!"],"thinkingIdle":["Thinking…"],"waitingIdle":["Need you! 👀"],"leap":["Hup!","Long jump!","Over there!","Yaaa!","Mind the gap!","Parkour!"],"updateAvailable":["New version %@ is out!","Psst, update %@ is here!","I can get an upgrade: %@!"],"upToDate":["I'm up to date!","Latest and greatest!"],"updating":["Updating... brb!","Getting new pixels..."],"updateFailed":["Update failed... try later?","Couldn't update, sorry!"],"firstRun":["Hi! Right-click me for the guide ♥"]},"ko":{"morning":["좋은 아침!","커피부터 마셔","일어났어?","오늘도 화이팅"],"afternoon":["안녕!","왔구나","오후다~","뭐 해?"],"evening":["좋은 저녁","오늘 고생했어","아직 일해?","저녁은 먹었어?"],"night":["벌써 이 시간이야","안 자?","올빼미 모드","야식 각인데"],"chatter":["흠...","뭐 하지","여기 경치 좋다","심심해","삐빅","랄랄라","여기 맘에 들어","점심 언제 먹어?","픽셀 편하다","토큰 생각 중","창문도 꿈을 꿀까","쿠키 먹고 싶다","그냥 있는 중","탐험하자","창이 많네","Hello, world!","인생도 Ctrl+Z 되면","계획 404"],"startle":["으악!","깜짝이야!","야!","놀랐잖아","너무 빨라!"],"pet":["♥","헤헤","간지러워!","더 해줘","좋아~","♥ ♥"],"purr":["그르릉~ ♥","포근해...","멈추지 마~","행복해"],"grab":["으악!","내려줘!","올라간다~","슝~","어디 가?","날고 있어!","조심해!"],"throwHard":["으아아아!","무한대로!","날아간다!"],"throw":["슝~","날 수 있어!","우와!","휘익~"],"putDown":["휴","고마워","역시 여기가 좋아","좋은 자리네","땅이다!"],"dizzy":["@_@","어지러워...","빙글빙글...","별이 보여..."],"recover":["괜찮아!","한 번 더!","아직 돌아...","멀쩡해","다신 안 해"],"fallOff":["으앗!","야!!","안 돼—","바닥 어디 갔어?!","너무해!"],"landHard":["윽!","아야!","착지... 성공?","아파","10점 만점에 10점"],"bonk":["쿵!","벽이다","누가 여기 벽을..."],"head":["머리 쿵!","천장이다","아야"],"newWindow":["오? 새 창!","저건 뭐야?","안녕, 창아","새로운 탐험지!","새 이웃이다"],"bigWindow":["나 설 자리가 없잖아","엄청 크다","어디 서지?"],"appLaunch":["%@ 왔다!","어서 와, %@","%@ 켜졌네"],"appQuit":["잘 가~","바이바이","사라졌다","펑!"],"wake":["!","어? 안 잤어!","5분만 더...","응?"],"sleep":["쿨쿨...","낮잠 시간","졸려..."],"back":["돌아왔구나!","보고 싶었어","어서 와!"],"wave":["안녕!","오, 왔어?","여기 있었네","하이~"],"run":["달린다!","빨리빨리!","슝!","따라와 봐"],"jump":["얍!","뿅!","간다!","점프!"],"leap":["얍!","멀리뛰기!","저기로!","건너간다!","파쿠르!"],"peek":["높다...","아래 보지 마","까마득하네","꿀꺽"],"hang":["으아아","버티는 중","도와줘?","매달려 있어"],"climbUp":["영차!","올라왔다","쉽네","짜잔!"],"drop":["안녕!","뛰어내린다!","슝~"],"climb":["올라간다!","영차 영차","스파이더 모드","거의 다 왔어"],"climbDown":["내려간다~","조심조심","한 칸씩"],"explore":["저기 가 볼래","모험이다!","저긴 뭐가 있을까","출발!"],"flip":["잘 봐!","얍!","공중제비!"],"flipLand":["짜잔!","완벽해","10점!","봤어?!"],"dance":["♪","♪♫","랄라~","춤 타임!"],"stretch":["으으음~","기지개~","시원하다"],"yawn":["하암...","졸려...","음..."],"pounce":["덮친다!","잡았다!","내 거야!"],"gotcha":["잡았다?","아깝다!","거의!"],"curious":["저기 뭐 있어?","오?","뭘 가리키는 거야?"],"click":["바쁘다 바빠","딸깍딸깍","진정해~"],"scroll":["슝슝 스크롤","읽을 게 많네","계속 내리는 중?"],"copy":["복사!","챙겼어"],"paste":["붙여넣기!","툭"],"undo":["되돌리기!","앗 실수?","없던 일로"],"save":["저장!","안전해","좋은 습관"],"screenshot":["찰칵! 📸","예쁘게 찍어줘","김치~"],"enter":["보냈다!","엔터!","전송 완료"],"backspace":["앗?","지우는 중...","오타?"],"typeFast":["엄청 빠르다","타닥타닥!","손가락 불난다"],"typing":["타닥타닥","뭐 써?","글자다","방해 안 할게"],"food":["밥이다?!","나 주는 거야?","간식!"],"foodLand":["내 거!","쿠키!!","간다!"],"eat":["맛있다 ♥","냠냠","최고야","더 줘"],"done":["끝! ✨","다 했다!","완료!","짜잔, 끝!"],"waiting":["불러요! 👀","네 차례야","여기 봐줘","기다리는 중~"],"thinkingIdle":["생각 중…"],"waitingIdle":["불러요! 👀"],"chat":["응?","왜?","말해 봐","듣고 있어"],"music":["음악이다 ♪","좋은 거 틀어줘","춤추자 ♫"],"browser":["인터넷 구경","재밌는 거 있어?","탭 너무 많은 거 아냐?"],"code":["코딩하자!","배포 가즈아","오늘은 버그 없기","도와줄까?"],"chatApp":["누구랑 얘기해?","나도 안부 전해줘","수다 타임?"],"game":["게임?! 나도!","GG!","이겨라!"],"self":["나다!","불렀어?","안녕, 나야"],"files":["뭐 찾아?","파일 파일...","잃어버렸어?"],"writing":["뭐 써?","일기?","나도 써줘"],"call":["다들 안녕!","나 화면에 나와?","숨을까?"],"app":["%@!","오, %@","%@ 하자!"],"updateAvailable":["새 버전 %@ 나왔어!","업데이트 %@ 왔어!","나 업그레이드할 수 있대: %@"],"upToDate":["최신 버전이야!","업데이트할 거 없어"],"updating":["업데이트 중... 금방 올게!","새 픽셀 받는 중..."],"updateFailed":["업데이트 실패... 나중에 다시?","업데이트를 못 했어"],"firstRun":["안녕! 나를 오른쪽 클릭하면 가이드가 있어 ♥"]},"ja":{"morning":["おはよう!","まずはコーヒー?","起きた?"],"afternoon":["やあ!","こんにちは~","何してるの?"],"evening":["こんばんは","今日もおつかれ","まだ仕事?"],"night":["もうこんな時間...","寝ないの?","夜ふかしモード"],"chatter":["うーん...","何しよう","ここ眺めいいね","ひま~","ピポパ","ららら~","ここ好き","お昼まだ?","トークンのこと考え中","窓も夢を見るのかな","クッキー食べたい","探検しよう"],"startle":["わっ!","びっくりした!","ちょっと!","速すぎ!"],"pet":["♥","えへへ","くすぐったい!","もっと~"],"purr":["ごろごろ~ ♥","ぽかぽか...","しあわせ"],"grab":["わわっ!","おろして!","飛んでる!","どこ行くの?"],"throwHard":["わああああ!","無限の彼方へ!"],"throw":["ひゅ~!","飛べる!","わーい!"],"putDown":["ふう","ありがと","ここがいいね"],"dizzy":["@_@","目が回る...","ぐるぐる..."],"recover":["大丈夫!","もう一回!","まだ回ってる..."],"fallOff":["わっ!","ちょっと!!","床が消えた!?"],"landHard":["いてっ!","うぐっ","着地...成功?"],"bonk":["ゴン!","壁だ"],"head":["頭ゴン!","いたっ"],"newWindow":["お? 新しい窓!","あれ何?","新しい探検先!"],"bigWindow":["立つ場所ないよ!","おっきい!"],"appLaunch":["%@ が来た!","ようこそ、%@!"],"appQuit":["バイバイ!","またね","ぽん!"],"wake":["!","寝てないよ!","あと5分..."],"sleep":["すやすや...","お昼寝","ねむい..."],"back":["おかえり!","会いたかった!"],"wave":["やあ!","おっ、来た!","そこにいたんだ"],"run":["ダッシュ!","はやく!","びゅーん!"],"jump":["ほっ!","ぴょん!","いくよ!"],"leap":["えいっ!","大ジャンプ!","あっちへ!","パルクール!"],"peek":["高い...","下見ちゃダメ","ごくり"],"hang":["わわわ","ぶら下がり中","たすけて?"],"climbUp":["よいしょ!","登れた!","じゃーん!"],"drop":["バイバイ!","とうっ!"],"climb":["登るよ!","よいしょよいしょ","スパイダーモード"],"climbDown":["降りるよ~","そーっと..."],"explore":["あっち行ってみよう","冒険だ!","出発!"],"flip":["見てて!","宙返り!"],"flipLand":["じゃーん!","決まった!","見た?!"],"dance":["♪","♪♫","らら~","ダンスタイム!"],"stretch":["んー~","のびのび~"],"yawn":["ふぁ~","ねむい..."],"pounce":["とびかかる!","つかまえた!"],"gotcha":["とった?","惜しい!"],"curious":["あそこ何?","お?"],"click":["忙しいね!","カチカチ!","落ち着いて~"],"scroll":["スクロール~","読むものいっぱい"],"copy":["コピー!"],"paste":["ペースト!"],"undo":["元に戻す!","おっと?"],"save":["保存!","えらい!"],"screenshot":["はいチーズ! 📸"],"enter":["送信!","エンター!"],"backspace":["おっと?","消してる..."],"typeFast":["はやい!","カタカタ!"],"typing":["カタカタ","何書いてるの?"],"food":["ごはん?!","おやつ!"],"foodLand":["ぼくの!","クッキー!!"],"eat":["おいしい ♥","もぐもぐ","おかわり!"],"done":["できた! ✨","完了!","おわり!"],"waiting":["呼んでるよ! 👀","きみの番!","こっち見て~"],"thinkingIdle":["考え中…"],"waitingIdle":["呼んでるよ! 👀"],"chat":["なに?","どうしたの?","聞いてるよ"],"music":["音楽だ ♪","踊ろう ♫"],"browser":["ネットサーフィン!","タブ多すぎ?"],"code":["コード書こう!","バグなしでね","手伝おうか?"],"chatApp":["誰と話してるの?","よろしく伝えて!"],"game":["ゲーム?! ぼくも!","GG!"],"self":["ぼくだ!","呼んだ?"],"files":["何か探してる?"],"writing":["何書いてるの?"],"call":["みんなやあ!","カメラに映ってる?"],"app":["%@!","お、%@"],"updateAvailable":["新しいバージョン %@ が出たよ!","アップデート %@ があるよ!"],"upToDate":["最新版だよ!","アップデートなし!"],"updating":["アップデート中... すぐ戻るね!"],"updateFailed":["アップデート失敗... あとでまた?"],"firstRun":["やあ! 右クリックでガイドが見られるよ ♥"]}}/*END*/;
+const UI = {
+  ko: { cookie: '쿠키 주기', hint: '탭하면 쓰다듬기 · 끌어서 놓으면 던지기 · 빈 곳을 탭하면 쳐다봐요' },
+  en: { cookie: 'Give a cookie', hint: 'Tap to pet · drag and let go to throw · tap anywhere and it looks' },
+  ja: { cookie: 'クッキーをあげる', hint: 'タップでなでる · ドラッグして離すと投げる · どこかをタップすると見る' },
+};
+const bodyRows = ['..########..', '..########..', '############', '############', '..########..', '..########..'];
+const legCols = [2, 4, 7, 9];
+const cookieDots = ['.##.', '#o##', '##o#', '.##.'];
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const $lang = document.getElementById('lang'), $cookie = document.getElementById('cookie'), $hint = document.getElementById('hint');
+
+let lang = 'ko';
+try { lang = localStorage.getItem('pet-lang') || ''; } catch (e) {}
+if (!UI[lang]) lang = (navigator.language || 'ko').slice(0, 2);
+if (!UI[lang]) lang = 'en';
+const applyLang = () => {
+  $lang.value = lang; document.documentElement.lang = lang;
+  $cookie.textContent = UI[lang].cookie; $hint.textContent = UI[lang].hint;
+};
+$lang.addEventListener('change', () => { lang = $lang.value; try { localStorage.setItem('pet-lang', lang); } catch (e) {} applyLang(); say('wave'); });
+applyLang();
+
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rand = (a, b) => a + Math.random() * (b - a);
+const line = key => pick((L[lang] && L[lang][key]) || L.en[key] || ['…']);
+
+// World
+let W = 0, H = 0, U = 6, floorY = 0, ceil = 0, cards = [], segs = [];
+const halfW = () => 6 * U, spriteH = () => 7 * U, G = () => 300 * U;
+function layout() {
+  const dpr = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  U = Math.max(4, Math.min(10, Math.round(Math.min(W, H) / 100)));
+  floorY = H - Math.max(56, H * 0.09);
+  ceil = document.querySelector('header').getBoundingClientRect().bottom;   // pet stays below the buttons
+  const top = 90 + spriteH(), span = floorY - top - 40;
+  const spec = W >= 700
+    ? [[.07, .30, .32, .30], [.58, .34, .08, .30], [.34, .26, .62, .22]]
+    : [[.06, .52, .22, .24], [.42, .52, .60, .22]];
+  cards = spec.map(([x, w, y, h]) => ({ x: W * x, w: W * w, y: top + span * y, h: Math.max(60, span * h) }));
+  segs = [{ x0: 0, x1: W, y: floorY }, ...cards.map(c => ({ x0: c.x, x1: c.x + c.w, y: c.y }))];
+  if (pet) { pet.seg = null; pet.act = 'air'; pet.x = Math.min(Math.max(pet.x, halfW()), W - halfW()); pet.y = Math.min(pet.y, floorY); }
+  if (food) { food.seg = null; food.vy = 0; }
+}
+
+// Pet
+let pet = null, food = null, hearts = [], bubble = null, now = 0, lastTouch = 0;
+function say(key, ms = 2600) { bubble = { text: line(key), until: now + ms }; }
+function newPet() {
+  pet = { x: W / 2, y: 120, vx: 0, vy: 0, seg: null, act: 'air', goal: 0, rot: 0, spin: false,
+    eyeX: 0, eyeY: 0, until: 0, next: 0, squash: 0, taps: 0, look: null };
+}
+function standOn(s) { pet.seg = s; pet.y = s.y; pet.vx = pet.vy = 0; pet.act = 'idle'; pet.next = now + rand(600, 1600); }
+function jumpTo(tx, ty) {
+  const peak = Math.max(ceil + spriteH() + 10, Math.min(pet.y, ty) - rand(10, 18) * U), g = G();
+  const vy0 = -Math.sqrt(2 * g * (pet.y - peak)), t = -vy0 / g + Math.sqrt(2 * (ty - peak) / g);
+  pet.vy = vy0; pet.vx = (tx - pet.x) / t; pet.seg = null; pet.act = 'air';
+}
+function walkTo(x, fast) { pet.goal = Math.min(Math.max(x, pet.seg.x0 + halfW()), pet.seg.x1 - halfW()); pet.act = fast ? 'run' : 'walk'; }
+function goFood() {
+  if (!food || !food.seg || !pet.seg) return;
+  if (pet.seg === food.seg) walkTo(food.x, true);
+  else { jumpTo(Math.min(Math.max(food.x, food.seg.x0 + halfW()), food.seg.x1 - halfW()), food.seg.y); say('leap'); }
+}
+
+function think() {
+  if (food && food.seg) return goFood();
+  if (now - lastTouch > 45000) { pet.act = 'sleep'; say('sleep'); return; }
+  const r = Math.random(), s = pet.seg;
+  pet.next = now + rand(2500, 6000);
+  if (r < .32) { walkTo(rand(s.x0, s.x1), false); if (Math.random() < .3) say('explore'); }
+  else if (r < .52) {
+    const others = segs.filter(o => o !== s && o.x1 - o.x0 > 4 * halfW());
+    if (!others.length) return;
+    const o = pick(others); jumpTo(rand(o.x0 + halfW(), o.x1 - halfW()), o.y); say(Math.random() < .5 ? 'jump' : 'leap', 1500);
+  }
+  else if (r < .62) { pet.act = 'sit'; pet.until = now + rand(3000, 6000); }
+  else if (r < .69) { pet.act = 'dance'; pet.until = now + 3000; say('dance'); }
+  else if (r < .75) { pet.act = 'wave'; pet.until = now + 2000; say('wave'); }
+  else if (r < .81) { pet.act = 'stretch'; pet.until = now + 2200; say(Math.random() < .5 ? 'stretch' : 'yawn'); }
+  else if (r < .88) say('chatter');
+}
+
+function land(s, vy) {
+  const hard = vy > 150 * U;
+  standOn(s); pet.squash = now + 160;
+  if (pet.spin) { pet.spin = false; pet.rot = 0; pet.act = 'dizzy'; pet.until = now + 2500; say('dizzy'); }
+  else if (hard) say('landHard', 1800);
+  else if (food && food.seg) goFood();
+}
+
+function step(dt) {
+  const p = pet, hw = halfW();
+  if (p.act === 'grab') return;
+  if (p.act === 'air') {
+    const py = p.y;
+    p.vy += G() * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.spin) p.rot += dt * 720 * Math.sign(p.vx || 1);
+    if (p.x < hw || p.x > W - hw) { if (Math.abs(p.vx) > 90 * U) say('bonk', 1500); p.x = Math.min(Math.max(p.x, hw), W - hw); p.vx = -p.vx * .45; }
+    const head = p.spin ? 10 * U : spriteH();   // a spinning sprite reaches higher
+    if (p.y - head < ceil) { p.y = ceil + head; if (p.vy < 0) { p.vy = 0; say('head', 1500); } }
+    if (p.vy > 0) {
+      const s = segs.filter(s => py <= s.y + 1 && p.y >= s.y && p.x >= s.x0 - U && p.x <= s.x1 + U).sort((a, b) => a.y - b.y)[0];
+      if (s) land(s, p.vy); else if (p.y > floorY) land(segs[0], p.vy);
+    }
+    return;
+  }
+  if (p.act === 'walk' || p.act === 'run') {
+    const sp = (p.act === 'run' ? 26 : 11) * U, d = p.goal - p.x;
+    if (Math.abs(d) <= sp * dt) { p.x = p.goal; p.act = 'idle'; p.next = now + rand(800, 2500); }
+    else p.x += Math.sign(d) * sp * dt;
+  }
+  if (food && food.seg === p.seg && Math.abs(food.x - p.x) <= halfW() && p.act !== 'eat') {
+    p.act = 'eat'; p.until = now + 2400; say('eat'); hearts.push({ x: p.x, y: p.y - spriteH(), t: now });
+  }
+  if (p.until && now > p.until && ['sit', 'dance', 'wave', 'stretch', 'dizzy', 'eat'].includes(p.act)) {
+    if (p.act === 'eat') food = null;
+    if (p.act === 'dizzy') say('recover', 1600);
+    p.until = 0; p.act = 'idle'; p.next = now + rand(800, 2000);
+  }
+  if (p.act === 'idle' && now > p.next) think();
+}
+
+function stepFood(dt) {
+  if (!food || food.seg) return;
+  const py = food.y; food.vy += G() * dt; food.y += food.vy * dt;
+  const s = segs.filter(s => py <= s.y + 1 && food.y >= s.y && food.x >= s.x0 && food.x <= s.x1).sort((a, b) => a.y - b.y)[0] || (food.y > floorY && segs[0]);
+  if (s) { food.y = s.y; food.seg = s; if (pet.seg && !['sleep', 'eat'].includes(pet.act)) goFood(); }
+}
+
+// Input
+let drag = null;
+const onPet = (x, y) => Math.abs(x - pet.x) < halfW() + 10 && y > pet.y - spriteH() - 14 && y < pet.y + 10;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); lastTouch = now;
+  pet.look = { x: e.clientX, y: e.clientY, until: now + 2500 };
+  if (onPet(e.clientX, e.clientY)) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: now, moved: false, pts: [] };
+  else if (pet.act === 'sleep') { pet.act = 'idle'; say('wake'); }
+  else if (Math.random() < .35) say('curious', 1800);
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse') pet.look = { x: e.clientX, y: e.clientY, until: now + 1500 }; return; }
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 10) {
+    drag.moved = true; pet.act = 'grab'; pet.seg = null; pet.rot = 0; pet.spin = false; say('grab', 1500);
+  }
+  if (drag.moved) {
+    pet.x = Math.min(Math.max(e.clientX, halfW()), W - halfW()); pet.y = Math.min(Math.max(e.clientY + spriteH() * .55, ceil + spriteH() + 4 * U), floorY);
+    drag.pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    drag.pts = drag.pts.filter(q => performance.now() - q.t < 100);
+  }
+});
+const release = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (!d.moved) {
+    if (pet.act === 'sleep') { pet.act = 'idle'; say('wake'); return; }
+    pet.taps++; say(pet.taps % 5 === 0 ? 'purr' : 'pet', 1800);
+    hearts.push({ x: pet.x + rand(-2, 2) * U, y: pet.y - spriteH(), t: now });
+    return;
+  }
+  const a = d.pts[0], b = d.pts[d.pts.length - 1], dt = a && b && b.t > a.t ? (b.t - a.t) / 1000 : 0;
+  const cap = 500 * U, vx = dt ? (b.x - a.x) / dt : 0, vy = dt ? (b.y - a.y) / dt : 0;
+  pet.vx = Math.max(-cap, Math.min(cap, vx)); pet.vy = Math.max(-cap, Math.min(cap, vy)); pet.act = 'air';
+  const sp = Math.hypot(pet.vx, pet.vy);
+  pet.spin = sp > 250 * U;
+  say(pet.spin ? 'throwHard' : sp > 60 * U ? 'throw' : 'putDown', 1600);
+};
+cv.addEventListener('pointerup', release);
+cv.addEventListener('pointercancel', release);
+$cookie.addEventListener('click', () => {
+  lastTouch = now;
+  food = { x: rand(.1, .9) * W, y: 70, vy: 0, seg: null };
+  if (pet.act === 'sleep') pet.act = 'idle';
+  say('food', 1800);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pet) { lastTouch = now; if (pet.act === 'sleep') pet.act = 'idle'; say('back'); } });
+addEventListener('resize', layout);
+
+// Drawing
+const v = n => css.getPropertyValue(n).trim();
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function drawScene() {
+  ctx.fillStyle = v('--bg'); ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = v('--desk'); ctx.fillRect(0, floorY, W, H - floorY);
+  ctx.fillStyle = v('--deskEdge'); ctx.fillRect(0, floorY, W, 3);
+  for (const c of cards) {
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.12)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = v('--card'); roundRect(c.x, c.y, c.w, c.h, 10); ctx.fill(); ctx.restore();
+    ctx.save(); roundRect(c.x, c.y, c.w, c.h, 10); ctx.clip();
+    ctx.fillStyle = v('--bar'); ctx.fillRect(c.x, c.y, c.w, 22);
+    ['#ec6a5e', '#f4bf4f', '#61c554'].forEach((col, i) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c.x + 14 + i * 15, c.y + 11, 4.5, 0, 7); ctx.fill(); });
+    ctx.fillStyle = v('--line');
+    for (let y = c.y + 38, i = 0; y < c.y + c.h - 12; y += 16, i++) ctx.fillRect(c.x + 14, y, (c.w - 28) * [.9, .7, .82, .5, .76][i % 5], 6);
+    ctx.restore();
+  }
+}
+function drawFood() {
+  if (!food) return;
+  const px = U * .8, x0 = food.x - 2 * px, y0 = food.y - 4 * px;
+  cookieDots.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch === '.') return;
+    ctx.fillStyle = ch === 'o' ? '#593319' : '#d9a659';
+    ctx.fillRect(Math.round(x0 + c * px), Math.round(y0 + r * px), Math.ceil(px), Math.ceil(px));
+  }));
+}
+function drawPet() {
+  const p = pet, t = now / 16.7 | 0, left = Math.round(p.x - 6 * U);
+  const sitting = ['sit', 'sleep', 'eat'].includes(p.act);
+  let legH = sitting ? 0 : p.act === 'grab' ? 2 * U : U, rowH = U, widen = 0;
+  if (now < p.squash) { rowH = U * .7; legH = Math.min(legH, U * .5); widen = U * .5; }
+  if (p.act === 'stretch') rowH = U * (1 + .25 * Math.abs(Math.sin(t / 10)));
+  if (p.act === 'eat') rowH = U * (t % 16 < 8 ? 1 : .85);
+  const bottom = p.y - legH, top = bottom - 6 * rowH;
+  const bob = p.act === 'dance' ? (t % 20 < 10 ? -U * .5 : 0) : 0;
+  ctx.save();
+  ctx.translate(p.x, bottom - 3 * rowH + bob);
+  ctx.rotate((p.rot + (p.act === 'dizzy' ? Math.sin(now / 120) * 8 : 0) + (p.act === 'dance' ? Math.sin(now / 150) * 10 : 0)) * Math.PI / 180);
+  ctx.translate(-p.x, -(bottom - 3 * rowH));
+  ctx.fillStyle = v('--accent');
+  bodyRows.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch !== '#') return;
+    let ry = r;
+    const arm = c < 2 || c > 9;
+    if (arm && p.act === 'grab') ry -= 2.5;
+    if (arm && p.act === 'wave' && (c > 9) === (p.eyeX >= 0)) ry -= t % 20 < 10 ? 2 : 1.5;
+    const ox = (c - 5.5) * widen / 6;
+    ctx.fillRect(Math.round(left + c * U + ox), Math.round(top + ry * rowH), Math.ceil(U + widen / 6), Math.ceil(rowH));
+  }));
+  if (legH > 0) {
+    const moving = ['walk', 'run', 'air', 'grab', 'dance'].includes(p.act);
+    const frame = (t / (p.act === 'run' ? 3 : p.act === 'grab' ? 5 : 7) | 0) % 2;
+    legCols.forEach((c, i) => { const h = moving && i % 2 === frame ? legH * .5 : legH; ctx.fillRect(left + c * U, bottom, U, h); });
+  }
+  const blink = t % 230 < 6 || t % 517 < 6, closed = p.act === 'sleep' || p.act === 'eat' || blink;
+  ctx.fillStyle = '#000';
+  for (const c of [3, 8]) {
+    const ex = left + (c + p.eyeX) * U, ey = top + (1 + p.eyeY) * rowH;
+    if (p.act === 'dizzy') { ctx.fillRect(ex, ey + rowH * .35, U, rowH * .3); ctx.fillRect(ex + U * .35, ey, U * .3, rowH); }
+    else if (closed) ctx.fillRect(ex, ey + rowH * .35, U, rowH * .3);
+    else ctx.fillRect(ex, ey, U, rowH);
+  }
+  ctx.restore();
+  if (p.act === 'sleep') {
+    const rise = (now / 100) % 20;
+    ctx.fillStyle = v('--muted'); ctx.font = `700 ${12 + U}px system-ui`;
+    ctx.fillText('z', p.x + 6 * U, top - 4 - rise); ctx.fillText('Z', p.x + 6 * U + 10, top - 16 - rise);
+  }
+  return top;
+}
+function drawBubble(top) {
+  if (!bubble || now > bubble.until) return;
+  ctx.font = '600 15px system-ui,-apple-system,sans-serif';
+  const tw = ctx.measureText(bubble.text).width, w = tw + 20, h = 30;
+  const bx = Math.min(Math.max(pet.x - w / 2, 8), W - w - 8), by = Math.max(top - h - 14, 8);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.12)';
+  roundRect(bx, by, w, h, 9); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pet.x - 5, by + h); ctx.lineTo(pet.x + 5, by + h); ctx.lineTo(pet.x, by + h + 6); ctx.fill();
+  ctx.fillStyle = '#1a1a1a'; ctx.textBaseline = 'middle'; ctx.fillText(bubble.text, bx + 10, by + h / 2 + 1); ctx.textBaseline = 'alphabetic';
+}
+function drawHearts() {
+  hearts = hearts.filter(h => now - h.t < 1200);
+  ctx.font = `700 ${10 + U}px system-ui`; ctx.fillStyle = v('--accent');
+  for (const h of hearts) { const k = (now - h.t) / 1200; ctx.globalAlpha = 1 - k; ctx.fillText('♥', h.x - 6, h.y - 10 - k * 40); }
+  ctx.globalAlpha = 1;
+}
+function updateEyes() {
+  const p = pet; let tx = null, ty = null;
+  if (p.look && now < p.look.until) ({ x: tx, y: ty } = p.look);
+  else if (food) { tx = food.x; ty = food.y; }
+  else if (p.act === 'walk' || p.act === 'run') { tx = p.goal; ty = p.y - spriteH() / 2; }
+  else if (p.act === 'air') { tx = p.x + p.vx; ty = p.y + p.vy * .2; }
+  if (tx === null) { p.eyeX = p.eyeY = 0; return; }
+  const dx = tx - p.x, dy = ty - (p.y - spriteH() * .6);
+  p.eyeX = Math.abs(dx) > 30 ? Math.sign(dx) : 0;
+  p.eyeY = Math.abs(dy) > 60 ? Math.sign(dy) : 0;
+}
+
+let last = 0;
+function frame(ms) {
+  const dt = Math.min(.05, (ms - (last || ms)) / 1000); last = ms; now = ms;
+  step(dt); stepFood(dt); updateEyes();
+  drawScene(); drawFood(); const top = drawPet(); drawHearts(); drawBubble(top);
+  requestAnimationFrame(frame);
+}
+
+layout(); newPet();
+const hr = new Date().getHours();
+requestAnimationFrame(ms => { now = lastTouch = ms; say(hr >= 5 && hr < 12 ? 'morning' : hr >= 12 && hr < 18 ? 'afternoon' : hr >= 18 && hr < 22 ? 'evening' : 'night', 3500); frame(ms); });
+}
+</script>
+</body>
+</html>
