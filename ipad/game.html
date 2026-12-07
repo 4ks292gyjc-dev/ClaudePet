@@ -90,7 +90,7 @@ const LINES = {
 // L/V lift (sideways/up-down), e bug, r pill bug, m moth, s spiky.
 const STAGES = [
   { sky: ['#f9ecd8', '#f6dfc3', '#f2d0ac'], sun: '#fff3d6', far: '#e8c9a2', near: '#d9b083', cloud: '#fffaf1',
-    dirt: '#6b4a36', dot: '#5a3d2c', moss: '#4d8a6f', mossDark: '#356552', w: 150, build: g => {
+    dirt: '#6b4a36', dot: '#5a3d2c', moss: '#4d8a6f', mossDark: '#356552', w: 150, song: 'field', build: g => {
       g.ground(0, 40); g.ground(44, 82); g.ground(87, 149); g.put(2, 12, 'P');
       g.put(8, 9, 'ooo'); g.put(13, 9, 'M'); g.put(16, 9, 'BCBCB'); g.put(18, 5, 'C'); g.put(21, 12, 'e');
       g.col(26, 11); g.put(30, 12, 'e'); g.col(34, 10); g.put(38, 9, 'H'); g.put(41, 9, 'ooo');
@@ -103,7 +103,7 @@ const STAGES = [
       g.stairs(130, 6, 1); g.put(142, 12, 'G');
     } },
   { sky: ['#f4b98a', '#ec9a7a', '#c97a86'], sun: '#ffe0a8', far: '#a8697a', near: '#7e4f66', cloud: '#f8c9a8',
-    dirt: '#5a3a3a', dot: '#472c2e', moss: '#6b8f5a', mossDark: '#4b6b40', w: 165, build: g => {
+    dirt: '#5a3a3a', dot: '#472c2e', moss: '#6b8f5a', mossDark: '#4b6b40', w: 165, song: 'field', build: g => {
       g.ground(0, 25); g.ground(31, 55); g.ground(63, 90); g.ground(70, 78, 11); g.ground(96, 164); g.put(2, 12, 'P');
       g.put(8, 9, 'BMB'); g.put(12, 12, 'e'); g.put(15, 12, 'e'); g.put(19, 8, 'ooo'); g.put(27, 10, '===');
       g.col(35, 10); g.put(37, 12, 'r'); g.col(40, 9); g.put(39, 7, 'ooo'); g.put(44, 6, 'm');
@@ -116,7 +116,7 @@ const STAGES = [
       g.put(136, 12, '^^^'); g.put(140, 12, 'r'); g.stairs(146, 5, 1); g.put(156, 12, 'G');
     } },
   { sky: ['#1d2340', '#262c52', '#323866'], sun: '#f3ecd2', far: '#2f3560', near: '#252a4c', cloud: '#3a4170', stars: true,
-    ink: '#fff', shade: 'rgba(0,0,0,.5)', dirt: '#3e3550', dot: '#2f2840', moss: '#4f7f8f', mossDark: '#365c69', w: 175, build: g => {
+    ink: '#fff', shade: 'rgba(0,0,0,.5)', dirt: '#3e3550', dot: '#2f2840', moss: '#4f7f8f', mossDark: '#365c69', w: 175, song: 'night', build: g => {
       g.ground(0, 20); g.ground(27, 50); g.ground(58, 62); g.ground(68, 110); g.ground(119, 174); g.put(2, 12, 'P');
       g.put(6, 9, 'ooo'); g.put(14, 12, 'e'); g.put(23, 10, '==');
       g.put(30, 9, 'BMBCB'); g.put(32, 12, 'e'); g.put(35, 12, 's'); g.put(38, 12, 'e'); g.put(41, 12, '^^'); g.put(45, 12, '^^'); g.col(48, 10);
@@ -128,7 +128,7 @@ const STAGES = [
       g.put(138, 8, 'oooooo'); g.put(140, 6, 'm'); g.put(141, 12, '^^^'); g.put(146, 9, 'H'); g.stairs(150, 7, 1); g.put(166, 12, 'G');
     } },
   { sky: ['#2a1f1a', '#33261f', '#3d2e25'], far: '#4a3a2f', near: '#3f3128',   // cave: a ceiling, low tunnels
-    ink: '#fff', shade: 'rgba(0,0,0,.5)', dirt: '#5c4636', dot: '#4a382b', moss: '#8a7a5a', mossDark: '#5c4636', w: 160, build: g => {
+    ink: '#fff', shade: 'rgba(0,0,0,.5)', dirt: '#5c4636', dot: '#4a382b', moss: '#8a7a5a', mossDark: '#5c4636', w: 160, song: 'cave', build: g => {
       g.ceil(0, 159, 2); g.ground(0, 30); g.ground(34, 70); g.ground(74, 110); g.ground(114, 159); g.put(2, 12, 'P');
       g.put(7, 9, 'BMB'); g.put(12, 12, 'r'); g.put(16, 12, 'e'); g.ceil(20, 28, 6); g.put(22, 9, 'ooo');
       g.col(38, 11); g.put(40, 12, 's'); g.col(44, 10); g.put(47, 12, 'e'); g.put(50, 12, 'e'); g.put(53, 9, 'BKB');
@@ -139,7 +139,7 @@ const STAGES = [
       g.col(132, 11); g.col(135, 10); g.col(138, 9); g.put(141, 12, 'r'); g.stairs(146, 5, 1); g.put(154, 12, 'G');
     } },
   { sky: ['#bfe3f5', '#a8d8f0', '#93cbe9'], sun: '#fffbe6', far: '#dbeef8', near: '#c4e2f1', cloud: '#ffffff',   // sky: islands and lifts
-    dirt: '#6b4a36', dot: '#5a3d2c', moss: '#4d8a6f', mossDark: '#356552', w: 170, build: g => {
+    dirt: '#6b4a36', dot: '#5a3d2c', moss: '#4d8a6f', mossDark: '#356552', w: 170, song: 'sky', build: g => {
       g.ground(0, 14); g.put(2, 12, 'P'); g.put(5, 9, 'ooo'); g.put(10, 12, 'e');
       g.put(17, 10, '===='); g.put(18, 8, 'oo'); g.put(23, 9, '===='); g.put(24, 8, 'e'); g.put(29, 6, 'm');
       g.ground(30, 44); g.put(33, 9, 'BMB'); g.put(37, 12, 'r'); g.put(41, 12, '^^'); g.put(47, 11, 'L');
@@ -151,7 +151,7 @@ const STAGES = [
       g.put(128, 12, '^^^'); g.col(133, 11); g.put(136, 12, 'r'); g.stairs(140, 6, 1); g.put(152, 9, 'H'); g.put(160, 12, 'G');
     } },
   { sky: ['#1a1418', '#221a1f', '#2a2026'], sun: '#a8323a', far: '#3a2a2e', near: '#2e2125', lava: true, boss: true,   // castle: lava and the boss
-    ink: '#fff', shade: 'rgba(0,0,0,.5)', dirt: '#5b5560', dot: '#47424c', moss: '#8a8590', mossDark: '#5b5560', w: 150, build: g => {
+    ink: '#fff', shade: 'rgba(0,0,0,.5)', dirt: '#5b5560', dot: '#47424c', moss: '#8a8590', mossDark: '#5b5560', w: 150, song: 'castle', build: g => {
       g.ceil(0, 149, 2); g.ground(0, 18); g.put(2, 12, 'P'); g.put(6, 9, 'BMB'); g.put(11, 12, 'e'); g.put(14, 12, 's');
       g.ground(22, 40); g.put(25, 12, '^^'); g.put(28, 9, '==='); g.put(29, 8, 'e'); g.put(33, 12, 'r'); g.put(37, 12, '^^');
       g.ground(44, 60); g.put(49, 9, 'BSB'); g.put(53, 12, 's'); g.put(56, 12, 'e'); g.put(62, 10, '=='); g.put(66, 9, '==');
@@ -177,7 +177,7 @@ let goal = null, checkpoint = null, savedCP = null, cam = 0, t = 0, tick = 0, st
 let lives = 3, score = 0, cookies = 0, time = 300, timeAcc = 0, stageStart = { score: 0, cookies: 0 };
 let introT = 0, hitStop = 0, trauma = 0, bubble = null, clr = null, dieT = 0;
 const P = { x: 0, y: 0, w: 16, h: 14, u: 2, vx: 0, vy: 0, face: 1, onGround: false, power: 0, inv: 0, star: 0, morph: 0,
-  combo: 0, lastGround: -1e9, lastPress: -1e9, canCut: false, lift: null, sx: 1, sy: 1, dist: 0, alpha: 1, cheer: false, rising: false };
+  combo: 0, safeT: 0, lastGround: -1e9, lastPress: -1e9, canCut: false, lift: null, sx: 1, sy: 1, dist: 0, alpha: 1, cheer: false, rising: false };
 
 function setSize(k) {
   const z = SIZES[k], feet = P.y + P.h;
@@ -293,7 +293,7 @@ function kill(e, how) {
   burst('poof', e.x + 6, e.y + 4, 5, 60, ['#fff'], .25);
 }
 function stompScore(e) { if (P.combo < COMBO.length) addScore(COMBO[P.combo], e.x, e.y - 4); else oneUp(e.x, e.y - 4); P.combo++; }
-function bounce() { P.vy = keys.jump ? JUMP_V : -300; P.canCut = keys.jump; P.onGround = false; }
+function bounce() { P.safeT = t + .25; P.vy = keys.jump ? JUMP_V : -300; P.canCut = keys.jump; P.onGround = false; }
 function kickBall(e) {
   e.vx = (e.x + e.w / 2 > P.x + P.w / 2 ? 1 : -1) * 230; e.grace = .25; e.chain = 0;
   sfx.kick(); addScore(400, e.x, e.y - 4); say('kick'); shake(.15);
@@ -315,13 +315,13 @@ function touchEnemy(e) {
   if (Math.random() < .35) say('stomp');
 }
 function hurt() {
-  if (P.inv > 0 || P.star > 0 || state !== 'play') return;
+  if (P.inv > 0 || P.star > 0 || t < P.safeT || state !== 'play') return;   // just bounced off something: no contact damage
   if (P.power > 0) { P.power = 0; setSize(0); P.morph = .6; P.inv = 2; sfx.shrink(); say('shrink'); shake(.3); }
   else die();
 }
 function die() {
   state = 'dying'; dieT = 0; P.rising = false; P.vx = P.vy = 0; P.power = 0; P.star = 0;
-  stopMusic(); sfx.die(); shake(.5);
+  playSong('die'); shake(.5);
 }
 function collect(it) {
   it.gone = true;
@@ -373,10 +373,12 @@ function update(dt) {
   }
   if (p.onGround) {
     p.combo = 0; p.canCut = false;
-    if (wasAir && impact > 220) { p.sx = 1.25; p.sy = .75; burst('dust', p.x + p.w / 2, p.y + p.h, 4, 40, ['#fff'], .25); }
+    if (wasAir && impact > 220) { sfx.land(); p.sx = 1.25; p.sy = .75; burst('dust', p.x + p.w / 2, p.y + p.h, 4, 40, ['#fff'], .25); }
   }
   p.sx += (1 - p.sx) * Math.min(1, dt * 12); p.sy += (1 - p.sy) * Math.min(1, dt * 12);
-  p.dist += Math.abs(p.vx) * dt; p.inv -= dt; p.star = Math.max(0, p.star - dt);
+  const fr = Math.floor(p.dist / (4 * p.u));
+  p.dist += Math.abs(p.vx) * dt;
+  if (p.onGround && Math.abs(p.vx) > 20 && Math.floor(p.dist / (4 * p.u)) !== fr && fr % 2) sfx.step(); p.inv -= dt; p.star = Math.max(0, p.star - dt);
   if (p.x < cam) { p.x = cam; p.vx = Math.max(0, p.vx); }
 
   // Overlapped tiles: cookies and spikes
@@ -442,9 +444,9 @@ function update(dt) {
 }
 // Boss: walks at the pet, hops, lands with a shake, then spits bouncing glitch bolts. Stomp = 2 damage, spark = 1.
 function hitBoss(n, inv = 1) {
-  const k = boss; k.hp -= n; k.inv = inv; sfx.stomp(); shake(.35); hitStop = .08; addScore(1000, k.x + 10, k.y - 8);
+  const k = boss; k.hp -= n; k.inv = inv; sfx.bossHit(panAt(k.x + 17)); shake(.35); hitStop = .08; addScore(1000, k.x + 10, k.y - 8);
   if (k.hp > 0) { if (Math.random() < .5) say('bosshit'); return; }
-  k.dead = .001; k.vy = -300; bolts = []; addScore(5000, k.x + 10, k.y - 20); stopMusic(); sfx.boom(); sfx.power(); shake(.7); hitStop = .2; say('win');
+  k.dead = .001; k.vy = -300; bolts = []; addScore(5000, k.x + 10, k.y - 20); stopMusic(); sfx.boom(panAt(k.x + 17)); sfx.power(); shake(.7); hitStop = .2; say('win');
   burst('fw', k.x + 17, k.y + 12, 40, 140, ['#d97857', '#ffe066', '#ff5ac8', '#fff'], 1);
 }
 function updateBoss(dt) {
@@ -452,14 +454,14 @@ function updateBoss(dt) {
   if (!k.on) {
     if (p.x > (bossGate + 2) * T) {   // shut the door behind the pet
       k.on = true; for (let y = 2; y <= 12; y++) map[y][bossGate] = '|';
-      sfx.roar(); shake(.4); say('boss'); startMusic();
+      sfx.roar(panAt(k.x + 17)); shake(.4); say('boss');
     }
     return;
   }
   if (k.dead) {
     k.dead += dt; k.vy += RISE_G * dt; k.y += k.vy * dt;
     if (k.dead > 1.6 && !k.opened) {   // the exit gate opens
-      k.opened = true; sfx.save(); startMusic();
+      k.opened = true; sfx.gate();
       map.forEach((row, y) => row.forEach((c, x) => { if (c === '|' && x !== bossGate) { row[x] = '.'; burst('poof', x * T + 8, y * T + 8, 3, 40, ['#8a8f99'], .4); } }));
     }
     return;
@@ -470,12 +472,12 @@ function updateBoss(dt) {
     k.vx = toward * 45 * fast; k.face = toward;
     if (k.pt > 1.6 / fast && k.onGround) { k.phase = 'hop'; k.pt = 0; k.vy = -400; k.vx = toward * 90 * fast; }
   } else if (k.phase === 'hop') {
-    if (k.onGround && k.pt > .1) { k.phase = 'shoot'; k.pt = 0; k.fired = 0; k.vx = 0; shake(.25); sfx.thud(); burst('dust', k.x + 17, k.y + k.h, 8, 70, ['#fff'], .3); }
+    if (k.onGround && k.pt > .1) { k.phase = 'shoot'; k.pt = 0; k.fired = 0; k.vx = 0; shake(.25); sfx.thud(panAt(k.x + 17)); sfx.land(panAt(k.x + 17)); burst('dust', k.x + 17, k.y + k.h, 8, 70, ['#fff'], .3); }
   } else {
     k.vx = 0; k.face = toward;
     const n = fast > 1 ? 3 : 2;
     if (k.fired < n && k.pt > .4 + k.fired * .35) {
-      k.fired++; sfx.shoot();
+      k.fired++; sfx.bolt(panAt(k.x + 17));
       bolts.push({ x: k.x + (k.face > 0 ? k.w : -8), y: k.y + 6, w: 8, h: 8, vx: k.face * 110 * fast, vy: -160, life: 5 });
     }
     if (k.pt > .4 + n * .35 + .3) { k.phase = 'walk'; k.pt = 0; }
@@ -490,9 +492,9 @@ function updateBoss(dt) {
   }
   bolts = bolts.filter(o => o.life > 0);
   if (state === 'play' && overlap(p, k)) {
-    if (p.vy > 0 && p.y + p.h - k.y < 14) {   // landed on its head
+    if (p.vy > 0 && p.y + p.h - k.y < 16) {   // landed on its head
       if (k.inv <= 0) hitBoss(2);
-      p.vy = keys.jump ? JUMP_V : -380; p.canCut = keys.jump; p.onGround = false; p.vx = (p.x + p.w / 2 < k.x + k.w / 2 ? -1 : 1) * 110;
+      p.safeT = t + .3; p.vy = keys.jump ? JUMP_V : -380; p.canCut = keys.jump; p.onGround = false; p.vx = (p.x + p.w / 2 < k.x + k.w / 2 ? -1 : 1) * 110;
     } else if (p.star > 0) { if (k.inv <= 0) hitBoss(1); }
     else hurt();
   }
@@ -512,7 +514,7 @@ function updateDying(dt) {
   if (dieT > 2.8) { lives--; if (lives <= 0) gameOver(); else beginStage(stage, false); }
 }
 function startClear() {
-  state = 'clear'; stopMusic(); sfx.clear(); savedCP = null; say('clear');
+  state = 'clear'; playSong(stage === STAGES.length - 1 ? 'allclear' : 'clear'); savedCP = null; say('clear');
   clr = { t: 0, phase: 'walk', hops: 0, fw: 0, doorX: goal.x * T + T / 2, open: 0 };
   for (const e of enemies) if (e.dead === null && e.x > cam - 16 && e.x < cam + VW + 16) { kill(e, 'flip'); addScore(100, e.x, e.y); }
 }
@@ -537,7 +539,7 @@ function updateClear(dt) {
     else if (!c.done) c.done = c.t;
   }
   if (c.t > 1.2 && c.fw < 4 && c.t > 1.2 + c.fw * .5) {
-    c.fw++; sfx.boom(); shake(.12);
+    c.fw++; sfx.boom(panAt(cam + VW * (.2 + .2 * c.fw))); shake(.12);
     burst('fw', cam + VW * (.2 + .2 * c.fw), 40 + Math.random() * 50, 30, 110, ['#d97857', '#ffe066', '#7ec4a4', '#e98ab5', '#fff'], 1.2);
   }
   if (c.done && c.t - c.done > 1.2 && !c.shown) {
@@ -550,18 +552,18 @@ function updateClear(dt) {
 }
 function beginStage(i, fresh) {
   if (fresh) { stageStart = { score, cookies }; savedCP = null; }
-  load(i); state = 'intro'; introT = 2.2; keys.pressed = keys.fire = false;
+  load(i); state = 'intro'; introT = 2.2; keys.pressed = keys.fire = false; playSong('intro');
 }
 function newGame() { lives = 3; score = 0; cookies = 0; P.power = 0; beginStage(0, true); }
 function gameOver() {
-  state = 'over';
+  state = 'over'; playSong('gameover');
   show('GAME OVER', `점수 ${score}\n스테이지 ${stage + 1}을 처음부터 다시 해요.`, '다시 하기',
     () => { lives = 3; score = stageStart.score; cookies = stageStart.cookies; P.power = 0; beginStage(stage, true); });
 }
 function pause() {
   if (state !== 'play') return;
-  state = 'pause'; stopMusic();
-  show('일시정지', INTRO_TEXT, '계속하기', () => { state = 'play'; startMusic(); });
+  state = 'pause'; stopMusic(); sfx.pause();
+  show('일시정지', INTRO_TEXT, '계속하기', () => { state = 'play'; });
 }
 
 // Drawing
@@ -760,63 +762,223 @@ function draw() {
   }
 }
 
-// Sound: square-wave blips and a short original tune, all made here (no audio files)
-let ac = null, muted = false, mus = null;
-function tone(f1, f2, d, type = 'square', vol = .07, at = 0) {
-  if (!ac || muted) return;
-  const o = ac.createOscillator(), g = ac.createGain(), s0 = ac.currentTime + Math.max(0, at);
-  o.type = type; o.frequency.setValueAtTime(f1, s0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, s0 + d);
-  g.gain.setValueAtTime(vol, s0); g.gain.exponentialRampToValueAtTime(.001, s0 + d);
-  o.connect(g).connect(ac.destination); o.start(s0); o.stop(s0 + d + .02);
+// Sound, after the game-audio skill: one output with music and effect buses, a look-ahead sequencer (25 ms tick,
+// ~120 ms ahead), levels from its mixing table, small pitch changes so repeats differ, and a cap on live voices.
+// Handheld-style colour: stereo panning by screen position, a small hall reverb, an echo, FM bells and mallets,
+// pulse leads with vibrato, brass, pads and a drum kit. Every tune here is original.
+let ac = null, out, musBus, sfxBus, verb, echoIn, noiseBuf, PULSE = {}, muted = false, mus = null, live = 0;
+function pulseWave(duty) {
+  const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+  for (let k = 1; k < N; k++) re[k] = 2 * Math.sin(Math.PI * k * duty) / (Math.PI * k);
+  return ac.createPeriodicWave(re, im);
 }
-function noise(d, vol) {
-  if (!ac || muted) return;
-  const n = Math.floor(ac.sampleRate * d), bf = ac.createBuffer(1, n, ac.sampleRate), ch = bf.getChannelData(0);
-  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
-  const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bf; g.gain.value = vol; src.connect(g).connect(ac.destination); src.start();
+function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  out = ac.createGain(); out.gain.value = muted ? 0 : 1;
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
+  out.connect(comp).connect(ac.destination);
+  const n = Math.floor(ac.sampleRate * 1.6), ir = ac.createBuffer(2, n, ac.sampleRate);   // small hall: decaying stereo noise
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4; }
+  const conv = ac.createConvolver(); conv.buffer = ir; verb = ac.createGain(); verb.gain.value = .35; verb.connect(conv).connect(out);
+  const dl = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
+  dl.delayTime.value = .27; fb.gain.value = .32; lp.frequency.value = 2400;
+  echoIn = ac.createGain(); echoIn.connect(dl); dl.connect(lp).connect(fb).connect(dl); lp.connect(out);
+  musBus = ac.createGain(); musBus.gain.value = .6; musBus.connect(out);
+  sfxBus = ac.createGain(); sfxBus.gain.value = 1; sfxBus.connect(out);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  PULSE = { p12: pulseWave(.125), p25: pulseWave(.25) };
+}
+// One routed sound: gain envelope -> filter -> pan -> bus, plus reverb and echo sends.
+function route(src, o, t0, end) {
+  const g = ac.createGain(), f = ac.createBiquadFilter(), pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+  f.type = o.bp ? 'bandpass' : o.hp ? 'highpass' : 'lowpass'; f.frequency.value = o.bp || o.hp || o.lp || 6000; if (o.bp) f.Q.value = 1.5;
+  if (pan.pan) pan.pan.value = Math.max(-1, Math.min(1, o.pan || 0));
+  const v = o.v || .1, atk = o.atk || .004;
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + atk);
+  if (o.hold) { g.gain.setValueAtTime(v, t0 + Math.max(atk, o.d - .02)); g.gain.setTargetAtTime(.0001, t0 + o.d, .06); }
+  else g.gain.exponentialRampToValueAtTime(.0005, end);
+  src.connect(f).connect(g).connect(pan).connect(o.bus || sfxBus);
+  if (o.wet) { const w = ac.createGain(); w.gain.value = o.wet; pan.connect(w).connect(verb); }
+  if (o.echo) { const e = ac.createGain(); e.gain.value = o.echo; pan.connect(e).connect(echoIn); }
+  live++; src.onended = () => live--;
+}
+function voice(o) {
+  if (!ac || live > 60) return;
+  const t0 = ac.currentTime + (o.at || 0), end = t0 + o.d + (o.hold ? .35 : 0), osc = ac.createOscillator(), f = o.f;
+  if (PULSE[o.w]) osc.setPeriodicWave(PULSE[o.w]); else osc.type = o.w || 'square';
+  osc.frequency.setValueAtTime(f, t0); if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t0 + (o.glide || o.d));
+  if (o.det) osc.detune.value = o.det;
+  if (o.vib) {   // vibrato that fades in, like a held handheld lead
+    const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 5.6;
+    lg.gain.setValueAtTime(0, t0); lg.gain.linearRampToValueAtTime(f * o.vib, t0 + .3); l.connect(lg).connect(osc.frequency); l.start(t0); l.stop(end);
+  }
+  if (o.fm) {   // two-operator FM for bells and mallets
+    const m = ac.createOscillator(), mg = ac.createGain(); m.frequency.value = f * o.fm;
+    mg.gain.setValueAtTime(f * (o.idx || 2), t0); mg.gain.exponentialRampToValueAtTime(f * .02, t0 + o.d); m.connect(mg).connect(osc.frequency); m.start(t0); m.stop(end);
+  }
+  route(osc, o, t0, end); osc.start(t0); osc.stop(end + .02);
+}
+function noiseV(o) {
+  if (!ac || live > 60) return;
+  const t0 = ac.currentTime + (o.at || 0), src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  route(src, o, t0, t0 + o.d); src.start(t0, Math.random() * .5); src.stop(t0 + o.d + .02);
 }
 const hz = m => 440 * 2 ** ((m - 69) / 12);
-const seq = (notes, step, type = 'square', vol = .06) => notes.forEach((m, i) => m && tone(hz(m), 0, step * .95, type, vol, i * step));
-const sfx = {
-  jump: () => tone(260, 560, .13), thud: () => tone(140, 90, .06, 'triangle', .1), brk: () => { tone(180, 50, .16); noise(.12, .12); },
-  cookie: () => seq([84, 88, 91], .045, 'triangle', .09), stomp: () => tone(330, 90, .12), kick: () => tone(520, 160, .1),
-  sprout: () => tone(200, 600, .35, 'triangle', .1), power: () => seq([60, 64, 67, 72, 76, 79, 84], .06),
-  shrink: () => seq([79, 72, 67, 60], .07), oneup: () => seq([76, 79, 88, 84, 86, 91], .08, 'square', .05),
-  shoot: () => tone(900, 300, .08, 'square', .05), save: () => seq([72, 79, 84], .08, 'triangle', .1),
-  hurry: () => seq([84, 0, 84, 0, 84], .08), die: () => seq([72, 0, 71, 0, 67, 64, 60, 0, 55, 48], .1, 'square', .06),
-  clear: () => seq([60, 64, 67, 72, 0, 67, 72, 76, 79, 0, 84], .1), tally: () => tone(1200, 0, .03, 'square', .03),
-  boom: () => { noise(.35, .2); tone(120, 40, .3, 'triangle', .12); },
-  roar: () => { tone(110, 55, .6, 'sawtooth', .08); noise(.4, .1); },
+const rnd = a => 1 + (Math.random() - .5) * a;
+const panAt = x => Math.max(-1, Math.min(1, (x - cam) / VW * 2 - 1)) * .7;
+const pp = () => panAt(P.x + P.w / 2);
+// Instruments for the music. (f, length in s, start offset, volume scale)
+const INST = {
+  lead: (f, d, at, k = 1) => { voice({ f, d, at, w: 'p25', v: .06 * k, lp: 3800, vib: .012, hold: true, atk: .01, bus: musBus, wet: .2, echo: .12 });
+    voice({ f, d, at, w: 'p12', det: 9, v: .03 * k, lp: 3000, hold: true, atk: .01, bus: musBus, pan: .3 }); },
+  bell: (f, d, at, k = 1) => voice({ f, d: Math.max(.4, d), at, w: 'sine', fm: 3.5, idx: 1.4, v: .1 * k, bus: musBus, wet: .3, echo: .2, pan: -.15 }),
+  marimba: (f, d, at, k = 1) => voice({ f, d: .5, at, w: 'sine', fm: 4, idx: 2.2, v: .13 * k, bus: musBus, wet: .4, echo: .35 }),
+  brass: (f, d, at, k = 1) => { voice({ f, d, at, w: 'sawtooth', v: .045 * k, lp: 1700, atk: .03, hold: true, vib: .008, bus: musBus, wet: .2 });
+    voice({ f, d, at, w: 'sawtooth', det: -10, v: .035 * k, lp: 1500, atk: .04, hold: true, bus: musBus, pan: -.3 }); },
+  bass: (f, d, at, k = 1) => { voice({ f, d, at, w: 'triangle', v: .2 * k, hold: true, bus: musBus }); voice({ f, d, at, w: 'square', v: .03 * k, lp: 420, hold: true, bus: musBus }); },
+  pad: (f, d, at, k = 1) => { for (const det of [-9, 9]) voice({ f, d, at, w: 'sawtooth', det, v: .016 * k, lp: 1100, atk: .15, hold: true, bus: musBus, wet: .45, pan: det / 20 }); },
+  pluck: (f, d, at, k = 1) => voice({ f, d: .14, at, w: 'p12', v: .028 * k, lp: 2600, bus: musBus, echo: .18, pan: .35 }),
+  stab: (f, d, at, k = 1) => voice({ f, d: .12, at, w: 'p25', v: .025 * k, lp: 2000, bus: musBus, pan: -.35, wet: .15 }),
+  kick: at => { voice({ f: 150, f2: 42, glide: .11, d: .16, at, w: 'sine', v: .32, bus: musBus }); noiseV({ d: .015, at, v: .08, lp: 1500, bus: musBus }); },
+  snare: at => { noiseV({ d: .16, at, v: .13, bp: 1900, bus: musBus, wet: .2 }); voice({ f: 190, f2: 150, d: .08, at, w: 'triangle', v: .09, bus: musBus }); },
+  rim: at => noiseV({ d: .04, at, v: .07, bp: 3200, bus: musBus, wet: .2, pan: .2 }),
+  hat: (at, k = 1) => noiseV({ d: .035, at, v: .045 * k, hp: 7500, bus: musBus, pan: .25 }),
+  crash: at => noiseV({ d: 1.1, at, v: .06, hp: 5000, bus: musBus, wet: .3, pan: -.2 }),
+  drip: at => voice({ f: 1700 * rnd(.2), f2: 2500, d: .12, at, w: 'sine', v: .05, bus: musBus, echo: .5, wet: .4, pan: (Math.random() - .5) }),
 };
-// Original 8-bar tune (lead in eighths, bass in quarters), sped up when time runs low or the pet is invincible.
-const LEAD = [76, 0, 79, 76, 74, 0, 72, 0, 74, 76, 0, 79, 81, 0, 79, 0, 76, 0, 79, 81, 84, 0, 81, 79, 76, 74, 0, 72, 74, 0, 0, 0,
-  77, 0, 81, 77, 76, 0, 74, 0, 76, 77, 0, 81, 84, 0, 81, 0, 79, 0, 77, 76, 74, 0, 76, 79, 72, 0, 0, 0, 0, 0, 0, 0];
-const BASS = [48, 55, 48, 55, 45, 52, 45, 52, 41, 48, 41, 48, 43, 50, 43, 50, 41, 48, 41, 48, 48, 55, 48, 55, 50, 57, 43, 50, 48, 55, 48, 48];
-function startMusic() {
-  stopMusic(); if (!ac || muted) return;
-  mus = { step: 0, next: ac.currentTime + .05 };
-  mus.timer = setInterval(() => {
-    const step = 60 / (150 * (P.star > 0 ? 1.35 : time <= 100 ? 1.2 : 1) * (boss && boss.on && !boss.dead ? 1.25 : 1)) / 2;
-    while (mus && mus.next < ac.currentTime + .15) {
-      const i = mus.step % LEAD.length, at = mus.next - ac.currentTime;
-      if (LEAD[i]) tone(hz(LEAD[i]), 0, step * .9, 'square', .03, at);
-      if (i % 2 === 0) tone(hz(BASS[i / 2]), 0, step * 1.8, 'triangle', .07, at);
-      mus.step++; mus.next += step;
+const DRUMS = {
+  pop: { kick: 'x...x...', snare: '..x...x.', hat: 'xxxxxxxx' }, soft: { kick: 'x.......', rim: '......x.', hat: '..x...x.' },
+  drip: { drip: '....x...' }, rock: { kick: 'x..xx...', snare: '..x...x.', hat: 'xxxxxxxx' }, none: {},
+};
+const BASS = { pop: [0, null, 12, null, 7, null, 12, null], soft: [0, null, null, null, 7, null, null, null], pulse: [0, 0, 12, 0, 0, 0, 12, 0] };
+// Songs: 4-bar phrases (8 eighths a bar; '-' rest, '=' hold), played in the order of `form`. Chords drive bass and harmony.
+const SONGS = {
+  field: { bpm: 140, lead: 'lead', bass: 'pop', harm: 'arp', drums: 'pop', form: 'a A b A', phr: {
+    a: ['C F G C', '72 - 76 79 - 79 77 76 | 77 - 81 84 - 81 79 77 | 79 - 74 77 76 74 71 74 | 72 = = - 79 - 76 -'],
+    A: ['C F G C', '72 - 76 79 - 79 77 76 | 77 - 81 84 - 81 79 77 | 79 81 79 77 76 74 76 77 | 72 = = = - - - -'],
+    b: ['Am F C G', '76 - 76 77 79 - 76 - | 77 - 77 79 81 - 77 - | 79 - 76 72 76 - 79 - | 74 = 76 77 79 = = -'] } },
+  night: { bpm: 112, lead: 'bell', bass: 'soft', harm: 'pad', drums: 'soft', form: 'a b a c', phr: {
+    a: ['F Dm Bb C', '77 - - 81 - 79 77 - | 74 - 77 = 76 74 72 - | 70 - 74 77 - 74 72 70 | 72 = = - 69 - 72 -'],
+    b: ['Bb C Am Dm', '74 - 74 77 - 74 70 - | 76 - 76 79 - 76 72 - | 76 77 79 - 81 - 76 - | 74 = = = - - - -'],
+    c: ['Bb C F F', '70 74 77 74 72 76 79 76 | 79 - 77 - 76 - 74 - | 77 = = = - - 72 - | 77 = = = - - - -'] } },
+  cave: { bpm: 96, lead: 'marimba', bass: 'soft', harm: 'none', drums: 'drip', form: 'a b a b', phr: {
+    a: ['Am Am F E', '69 - 72 - 76 - 72 - | 74 - 72 - 71 - 69 - | 65 - 69 - 72 - 69 - | 68 = = - 71 = = -'],
+    b: ['Dm Am F E', '74 - 77 - 81 - 77 - | 76 - 72 - 69 - 72 - | 77 - 76 - 74 - 72 - | 71 = = = 68 = = -'] } },
+  sky: { bpm: 128, lead: 'bell', bass: 'pop', harm: 'arp', drums: 'soft', form: 'a b a c', phr: {
+    a: ['G C D G', '79 - 83 86 - 83 79 - | 76 - 79 84 - 79 76 - | 78 - 81 86 - 81 78 81 | 79 = = - 74 - 79 -'],
+    b: ['Em C Am D', '83 - 81 79 - 76 79 - | 84 - 83 81 - 79 76 - | 81 - 79 76 - 72 76 - | 78 = 79 81 83 = 86 -'],
+    c: ['G C D G', '79 - 83 86 - 88 86 - | 84 - 83 81 - 79 76 - | 78 81 79 78 76 74 72 74 | 79 = = = - - - -'] } },
+  castle: { bpm: 132, lead: 'brass', bass: 'pulse', harm: 'stab', drums: 'rock', form: 'a a b a', phr: {
+    a: ['Dm Dm Bb A', '74 - 74 77 - 74 76 77 | 74 - 69 - 72 - 74 - | 70 - 70 74 - 70 72 74 | 73 = = - 76 = = -'],
+    b: ['Gm Dm Bb A', '79 - 77 - 74 - 77 79 | 77 - 74 - 69 - 74 - | 77 - 79 81 82 81 79 77 | 76 = 73 = 69 = = -'] } },
+  boss: { bpm: 156, lead: 'brass', bass: 'pulse', harm: 'stab', drums: 'rock', form: 'a b', phr: {
+    a: ['Em Em C B', '76 - 76 75 76 - 79 - | 78 - 76 - 74 - 71 - | 72 - 72 74 76 - 72 - | 71 = 75 = 78 = 83 -'],
+    b: ['Am Em F B', '81 - 79 - 76 - 79 81 | 79 - 76 - 71 - 76 - | 77 - 76 - 72 - 69 - | 71 = 75 = 78 = 81 -'] } },
+  star: { bpm: 172, lead: 'lead', bass: 'pulse', harm: 'arp', drums: 'pop', form: 'a', phr: {
+    a: ['C F C G', '84 - 79 - 84 - 79 - | 81 - 77 - 81 - 77 - | 84 - 79 - 84 86 88 - | 86 - 83 - 79 - 83 -'] } },
+  // jingles: played once
+  intro: { bpm: 150, lead: 'lead', bass: 'pop', harm: 'arp', drums: 'pop', once: true, form: 'a', phr: { a: ['C', '72 76 79 84 = 83 84 ='] } },
+  clear: { bpm: 150, lead: 'brass', bass: 'soft', harm: 'pad', drums: 'pop', once: true, form: 'a', phr: {
+    a: ['C Ab Bb C', '72 = 76 = 79 = 84 = | 80 = 84 = 87 = 84 = | 82 = 86 = 89 = 86 = | 88 = = = = = = -'] } },
+  allclear: { bpm: 138, lead: 'lead', bass: 'pop', harm: 'arp', drums: 'pop', once: true, form: 'a b', phr: {
+    a: ['C F G C', '72 76 79 84 79 76 72 76 | 77 81 84 89 84 81 77 81 | 79 83 86 91 86 83 79 83 | 84 = = = 79 = 84 ='],
+    b: ['Ab Bb C C', '80 = 84 = 87 = 84 = | 82 = 86 = 89 = 86 = | 88 = = = 91 = = = | 96 = = = = = = -'] } },
+  die: { bpm: 120, lead: 'lead', bass: 'soft', harm: 'pad', drums: 'none', once: true, form: 'a', phr: { a: ['C Fm', '79 - 78 - 77 = 74 = | 72 = = = - - - -'] } },
+  gameover: { bpm: 84, lead: 'bell', bass: 'soft', harm: 'pad', drums: 'none', once: true, form: 'a', phr: { a: ['Am F', '76 = 72 = 69 = 71 = | 69 = = = = = - -'] } },
+};
+const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function compile(name) {   // song -> list of eighth-note steps, cached
+  const S = SONGS[name]; if (S.steps) return S.steps;
+  const steps = [];
+  for (const key of S.form.split(' ')) {
+    const [chords, mel] = S.phr[key], bars = mel.split('|').map(b => b.trim().split(/\s+/));
+    chords.split(' ').forEach((ch, bi) => {
+      const m = ch.match(/^([A-G])(b|#)?(m?)/), root = PC[m[1]] + (m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0), third = m[3] ? 3 : 4;
+      const toks = bars[bi] || [];
+      for (let i = 0; i < 8; i++) {
+        let note = null; const tk = toks[i];
+        if (tk && tk !== '-' && tk !== '=') { let len = 1; while (toks[i + len] === '=') len++; note = [+tk, len]; }
+        steps.push({ note, root, third, pos: i, bar: steps.length >> 3 });
+      }
+    });
+  }
+  return (S.steps = steps);
+}
+function playSong(name, done) {
+  stopMusic(); if (!ac || !name) return;
+  const S = SONGS[name], steps = compile(name);
+  mus = { name, i: 0, next: ac.currentTime + .06 };
+  const tick = () => {
+    const sp = !S.once && time <= 100 && name !== 'boss' && name !== 'star' ? 1.15 : 1, step = 60 / S.bpm / 2 / sp;
+    while (mus && mus.next < ac.currentTime + .12) {
+      if (S.once && mus.i >= steps.length) { const m = mus; stopMusic(); if (done) setTimeout(done, Math.max(0, (m.next - ac.currentTime) * 1000)); return; }
+      const st = steps[mus.i % steps.length], at = mus.next - ac.currentTime, r = st.root, loopN = Math.floor(mus.i / steps.length);
+      if (st.note) INST[S.lead](hz(st.note[0]), st.note[1] * step * .92, at);
+      const bo = BASS[S.bass][st.pos];
+      if (bo !== null && bo !== undefined) INST.bass(hz(36 + r + bo), step * (S.bass === 'soft' ? 3.6 : .85), at);
+      const tones = [0, st.third, 7, 12];
+      if (S.harm === 'arp' && !(loopN % 2 && Math.random() < .15)) INST.pluck(hz(72 + r + tones[[0, 1, 2, 3, 2, 1, 2, 1][st.pos]] - 12), step, at);
+      if (S.harm === 'pad' && st.pos === 0) for (const k of [0, st.third, 7]) INST.pad(hz(60 + r + k), step * 7.8, at);
+      if (S.harm === 'stab' && st.pos % 2) for (const k of [0, st.third, 7]) INST.stab(hz(60 + r + k), step, at);
+      const D = DRUMS[S.drums];
+      for (const part in D) if (D[part][st.pos] === 'x') INST[part](at, st.pos % 2 ? .6 : 1);
+      if (D.kick && mus.i % 32 === 0) INST.crash(at);
+      if (D.snare && st.bar % 4 === 3 && st.pos >= 6) INST.snare(at + step / 2);   // a little fill into the next phrase
+      mus.i++; mus.next += step;
     }
-  }, 40);
+  };
+  tick(); mus.timer = setInterval(tick, 25);
 }
 function stopMusic() { if (mus) clearInterval(mus.timer); mus = null; }
+function wantSong() {
+  if (boss && boss.on && boss.dead && !boss.opened) return null;   // a beat of silence after the boss falls
+  return P.star > 0 ? 'star' : boss && boss.on && !boss.dead ? 'boss' : S.song;
+}
+// Effects: each one has its own colour; positions pan left-right on screen.
+const sfx = {
+  jump: (p = pp()) => { const k = rnd(.08); voice({ f: 290 * k, f2: 760 * k, d: .15, w: 'p25', v: .085, lp: 3600, pan: p, wet: .06 });
+    voice({ f: 145 * k, f2: 300 * k, d: .1, w: 'sine', v: .12, pan: p }); },
+  land: (p = pp()) => noiseV({ d: .07, v: .14, lp: 450, pan: p }),
+  step: (p = pp()) => noiseV({ d: .03, v: .03, bp: 1600 * rnd(.4), pan: p }),
+  thud: (p = pp()) => { voice({ f: 170, f2: 70, d: .1, w: 'triangle', v: .26, pan: p }); noiseV({ d: .05, v: .1, lp: 900, pan: p }); },
+  brk: (p = pp()) => { noiseV({ d: .25, v: .3, lp: 2600, pan: p, wet: .2 }); voice({ f: 230, f2: 60, d: .18, w: 'square', v: .1, lp: 1200, pan: p });
+    for (let i = 0; i < 4; i++) noiseV({ d: .03, v: .07, bp: 2600 + i * 900, at: .08 + i * .06 + Math.random() * .03, pan: p + (Math.random() - .5) * .5 }); },
+  cookie: (p = pp()) => { const k = rnd(.03); voice({ f: 1975 * k, d: .09, w: 'sine', fm: 3.5, idx: 1.2, v: .1, pan: p, wet: .2, echo: .15 });
+    voice({ f: 2637 * k, d: .4, w: 'sine', fm: 3.5, idx: 1.2, v: .1, at: .065, pan: p, wet: .3, echo: .22 }); },
+  stomp: (p = pp()) => { voice({ f: 440 * rnd(.1), f2: 90, d: .13, w: 'p25', v: .1, lp: 2200, pan: p }); noiseV({ d: .09, v: .16, bp: 800, pan: p }); },
+  kick: (p = pp()) => { noiseV({ d: .05, v: .25, bp: 2400, pan: p }); voice({ f: 720, f2: 200, d: .11, w: 'triangle', v: .2, pan: p, wet: .1 }); },
+  sprout: (p = pp()) => [0, 4, 7, 12, 16].forEach((st, i) => voice({ f: hz(67 + st), d: .14, w: 'sine', fm: 2, idx: 1.6, v: .08, at: i * .055, pan: p, wet: .25 })),
+  power: () => [60, 64, 67, 72, 76, 79, 84, 88].forEach((m, i) => { voice({ f: hz(m), d: .12, w: 'p25', v: .055, at: i * .055, lp: 4200, wet: .2 });
+    voice({ f: hz(m + 12), d: .35, w: 'sine', fm: 3.5, idx: 1, v: .045, at: i * .055 + .02, wet: .3, echo: .2, pan: i % 2 ? .4 : -.4 }); }),
+  shrink: () => [79, 75, 72, 68, 63, 60].forEach((m, i) => voice({ f: hz(m), d: .11, w: 'p25', v: .08, at: i * .06, lp: 2600, wet: .15 })),
+  oneup: () => [76, 79, 88, 84, 86, 91].forEach((m, i) => voice({ f: hz(m), d: .3, w: 'sine', fm: 3.5, idx: 1.5, v: .1, at: i * .08, wet: .35, echo: .3, pan: i % 2 ? .3 : -.3 })),
+  shoot: (p = pp()) => { voice({ f: 1500 * rnd(.1), f2: 330, d: .1, w: 'p12', v: .07, pan: p, echo: .1 }); noiseV({ d: .05, v: .05, hp: 4000, pan: p }); },
+  save: () => [72, 76, 79, 84].forEach((m, i) => voice({ f: hz(m), d: .7, w: 'sine', fm: 3.5, idx: 1, v: .08, at: i * .07, wet: .45, pan: i * .2 - .3 })),
+  hurry: () => [0, .17, .34].forEach(at => { voice({ f: hz(88), d: .09, w: 'p25', v: .07, at }); voice({ f: hz(84), d: .09, w: 'p25', v: .07, at: at + .085 }); }),
+  tally: () => voice({ f: 1600 * rnd(.05), d: .035, w: 'p12', v: .035, pan: (Math.random() - .5) * .4 }),
+  boom: (p = (Math.random() - .5) * 1.2) => { noiseV({ d: .7, v: .28, lp: 1400, pan: p, wet: .45 }); voice({ f: 110, f2: 35, d: .45, w: 'sine', v: .3, pan: p });
+    for (let i = 0; i < 6; i++) noiseV({ d: .04, v: .045, hp: 5000, at: .25 + Math.random() * .6, pan: p + (Math.random() - .5), wet: .3 }); },
+  roar: p => { voice({ f: 92, f2: 55, d: 1, w: 'sawtooth', v: .14, lp: 650, vib: .08, pan: p, wet: .45 }); voice({ f: 95, f2: 50, d: 1, w: 'sawtooth', v: .11, lp: 550, pan: p });
+    noiseV({ d: .9, v: .12, lp: 600, pan: p, wet: .3 }); },
+  bossHit: p => { voice({ f: 190, f2: 60, d: .28, w: 'square', v: .14, lp: 1500, pan: p }); voice({ f: 1250, d: .6, w: 'sine', fm: 1.41, idx: 3, v: .07, pan: p, wet: .45 });
+    noiseV({ d: .15, v: .2, lp: 3000, pan: p }); },
+  bolt: p => [0, .035, .07].forEach((at, i) => voice({ f: 950 - i * 260, d: .045, w: 'p12', v: .06, at, pan: p, echo: .15 })),
+  gate: () => { noiseV({ d: 1.3, v: .16, lp: 280, wet: .45 }); [0, .3, .6].forEach(at => voice({ f: 700, d: .25, w: 'sine', fm: 1.41, idx: 4, v: .06, at, wet: .35 })); },
+  pause: () => [84, 79].forEach((m, i) => voice({ f: hz(m), d: .3, w: 'sine', fm: 2, idx: 1, v: .09, at: i * .09, wet: .3 })),
+  select: () => voice({ f: hz(88), d: .14, w: 'sine', fm: 2, idx: 1, v: .09, wet: .2 }),
+};
 
 // Screens
 const ov = $('ov');
 let onGo = null;
 function show(title, text, btn, fn) { $('ovTitle').textContent = title; $('ovText').textContent = text; $('go').textContent = btn; onGo = fn; ov.hidden = false; $('go').focus(); }
 $('go').addEventListener('click', () => {
-  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-  if (ac && ac.state === 'suspended') ac.resume();
+  initAudio(); sfx.select();
   ov.hidden = true; (onGo || (() => {}))();
 });
-$('snd').addEventListener('click', () => { muted = !muted; $('snd').textContent = muted ? '소리 끔' : '소리 켬'; });
+$('snd').addEventListener('click', () => { muted = !muted; $('snd').textContent = muted ? '소리 끔' : '소리 켬'; if (out) out.gain.value = muted ? 0 : 1; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // Input: keyboard, and invisible touch zones. Left half: a floating joystick (starts where the thumb lands,
@@ -873,11 +1035,12 @@ function frame(ms) {
   const dt = Math.min(.1, (ms - (last || ms)) / 1000); last = ms;
   trauma = Math.max(0, trauma - dt * 1.6);
   if (state === 'play') {
+    if (ac) { const want = wantSong(); if ((mus ? mus.name : null) !== want) playSong(want); }   // music follows the game state
     if (hitStop > 0) hitStop -= dt;
     else { acc += dt; while (acc >= STEP && state === 'play') { update(STEP); stepParts(STEP); acc -= STEP; } }
   } else {
     acc = 0;
-    if (state === 'intro') { introT -= dt; if (introT <= 0) { state = 'play'; keys.pressed = false; startMusic(); say('start'); } }
+    if (state === 'intro') { introT -= dt; if (introT <= 0) { state = 'play'; keys.pressed = false; say('start'); } }
     else if (state === 'dying') { updateDying(dt); stepParts(dt); }
     else if (state === 'clear') { updateClear(dt); stepParts(dt); }
     else t += dt;
