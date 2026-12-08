@@ -13,7 +13,7 @@
    "日本語"
   ]
  ],
- "assistantPrompt": "You are ClaudePet, a desktop pet helper. Answer any question, not only about Claude. For weather or anything location-based, fetch https://wttr.in/?format=j1 (it locates the user by IP) and say which city it found. Use web search for current info such as news, prices or exchange rates. Reply briefly in the user's language, plain text, no markdown.",
+ "assistantPrompt": "You are ClaudePet, a desktop pet helper. Answer any question, not only about Claude. For weather or anything location-based, fetch https://wttr.in/?1&T (a short text report; it locates the user by IP and names the place on its first line). Use web search for current info such as news, prices or exchange rates. Reply briefly in the user's language, plain text, no markdown.",
  "en": {
   "lines": {
    "morning": [
@@ -534,6 +534,21 @@
    "dropGone": [
     "Aww, not for me?",
     "Huh, never mind."
+   ],
+   "workWrite": [
+    "Taking notes too!",
+    "Let me write that down",
+    "Scribble scribble"
+   ],
+   "workLaptop": [
+    "Let's work together!",
+    "Typing away~",
+    "I'm coding too!"
+   ],
+   "workRead": [
+    "Reading with you",
+    "Hmm, interesting...",
+    "Page turner!"
    ]
   },
   "ui": {
@@ -606,7 +621,9 @@
    "chatSuggest2": "Today's USD to KRW rate",
    "chatSuggest3": "Top news headlines today",
    "chatThinking": "Thinking…",
-   "chatReady": "Ready · web search on"
+   "chatReady": "Ready · web search on",
+   "chatSearching": "Looking it up on the web…",
+   "chatWriting": "Writing…"
   },
   "guide": [
    {
@@ -1283,6 +1300,21 @@
    "dropGone": [
     "에이, 안 주는 거야?",
     "뭐야, 아니구나"
+   ],
+   "workWrite": [
+    "나도 필기해야지!",
+    "적어 둬야겠다",
+    "사각사각"
+   ],
+   "workLaptop": [
+    "나도 같이 일할래!",
+    "타닥타닥~",
+    "나도 코딩 중!"
+   ],
+   "workRead": [
+    "나도 같이 읽을래",
+    "흠, 재밌네…",
+    "한 장 더!"
    ]
   },
   "ui": {
@@ -1355,7 +1387,9 @@
    "chatSuggest2": "오늘 달러 환율 알려줘",
    "chatSuggest3": "오늘 주요 뉴스 요약해줘",
    "chatThinking": "생각하는 중…",
-   "chatReady": "준비됨 · 웹 검색 사용"
+   "chatReady": "준비됨 · 웹 검색 사용",
+   "chatSearching": "웹에서 찾아보는 중…",
+   "chatWriting": "답 쓰는 중…"
   },
   "guide": [
    {
@@ -1944,6 +1978,21 @@
    "dropGone": [
     "えー、くれないの？",
     "なーんだ"
+   ],
+   "workWrite": [
+    "私もメモ!",
+    "書いとこう",
+    "カリカリ"
+   ],
+   "workLaptop": [
+    "一緒に働こう!",
+    "カタカタ~",
+    "私もコーディング中!"
+   ],
+   "workRead": [
+    "一緒に読もう",
+    "ふむふむ…",
+    "次のページ!"
    ]
   },
   "ui": {
@@ -2016,7 +2065,9 @@
    "chatSuggest2": "今日のドル円レート",
    "chatSuggest3": "今日の主なニュース",
    "chatThinking": "考え中…",
-   "chatReady": "準備完了 · ウェブ検索あり"
+   "chatReady": "準備完了 · ウェブ検索あり",
+   "chatSearching": "ウェブで調べ中…",
+   "chatWriting": "書いてるよ…"
   },
   "guide": [
    {

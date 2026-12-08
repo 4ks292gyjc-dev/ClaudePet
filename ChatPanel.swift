@@ -69,6 +69,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     private let status = NSTextField(labelWithString: "")
     private let avatar = PixelPet()
     private var thinkingRow: NSView?
+    private var reply: NSTextField?   // 지금 써지고 있는 답 (스트리밍으로 조금씩 채워짐)
+    private var streamed = ""
     private var empty: NSView?
     private var timer: Timer?
 
@@ -204,8 +206,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
                 guard let self else { return }
                 self.avatar.phase += 1; self.avatar.needsDisplay = true
                 (self.thinkingRow?.subviews.first as? PixelPet).map { $0.phase += 1; $0.needsDisplay = true }
-                let dots = String(repeating: "·", count: self.avatar.phase % 3 + 1)
-                (self.thinkingRow?.subviews.last as? NSTextField)?.stringValue = dots
+                if self.streamed.isEmpty, let r = self.reply { r.stringValue = String(repeating: "·", count: self.avatar.phase % 3 + 1) }
             }
         }
     }
@@ -236,7 +237,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
                 label.leadingAnchor.constraint(equalTo: pet.trailingAnchor, constant: 10), label.trailingAnchor.constraint(equalTo: row.trailingAnchor),
                 label.topAnchor.constraint(equalTo: row.topAnchor), label.bottomAnchor.constraint(equalTo: row.bottomAnchor),
             ])
-            if text.isEmpty { thinkingRow = row; label.textColor = Theme.sub; label.font = .systemFont(ofSize: 18, weight: .bold) }
+            if text.isEmpty { thinkingRow = row; reply = label; label.textColor = Theme.sub; label.font = .systemFont(ofSize: 18, weight: .bold) }
         }
         list.addArrangedSubview(row)
         row.widthAnchor.constraint(equalTo: list.widthAnchor, constant: -36).isActive = true
@@ -253,26 +254,69 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         busy = true
         let p = Process()
         // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 $1 로 넘겨 셸 해석을 피함.
-        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용 (안내문은 lines.json 의 assistantPrompt).
-        // Bash 는 여기서 승인받을 길이 없는데, 있으면 curl 부터 시도하다 포기해서 아예 뺌.
+        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘만 둠 (안내문은 lines.json 의 assistantPrompt).
+        // 다른 도구가 있으면 Bash curl 을 시도하다 막히거나, 하위 에이전트를 띄워 7초쯤 더 걸렸음.
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --allowedTools WebSearch WebFetch --disallowedTools Bash --append-system-prompt \"$2\"",
+        // 빠르게: 가벼운 haiku 모델, MCP 서버·설정·플러그인 안 불러옴 (시작만 3초 넘게 걸렸음).
+        // 답은 stream-json 으로 받아 써지는 대로 보여 줌.
+        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --model haiku --strict-mcp-config --setting-sources '' --tools WebSearch,WebFetch --allowedTools WebSearch WebFetch --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$2\"",
                        "zsh", msg, langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe()
         p.standardOutput = out; p.standardError = err
+        var buf = Data(), result: String?
+        streamed = ""
+        out.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let chunk = h.availableData
+            if chunk.isEmpty { h.readabilityHandler = nil; return }   // 끝 (EOF 면 계속 불려서 끊음)
+            buf.append(chunk)
+            while let nl = buf.firstIndex(of: 10) {
+                let line = buf[buf.startIndex..<nl]; buf.removeSubrange(buf.startIndex...nl)
+                guard let d = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
+                if d["type"] as? String == "result" { result = d["result"] as? String; continue }
+                guard let ev = d["event"] as? [String: Any] else { continue }
+                let block = ev["content_block"] as? [String: Any], delta = ev["delta"] as? [String: Any]
+                DispatchQueue.main.async {
+                    if block?["type"] as? String == "tool_use" { self?.streamed = ""; self?.status.stringValue = ui("chatSearching") }
+                    if let t = delta?["text"] as? String { self?.grow(t) }
+                }
+            }
+        }
         p.terminationHandler = { [weak self] _ in
-            let o = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            out.fileHandleForReading.readabilityHandler = nil
             let e = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            let text = o.trimmingCharacters(in: .whitespacesAndNewlines)
-            DispatchQueue.main.async { self?.finish(text.isEmpty ? e.trimmingCharacters(in: .whitespacesAndNewlines) : text) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let text = (result ?? self.streamed).trimmingCharacters(in: .whitespacesAndNewlines)
+                self.finish(text.isEmpty ? e.trimmingCharacters(in: .whitespacesAndNewlines) : text)
+            }
         }
         do { try p.run() } catch { finish("Couldn't run claude: \(error)") }
     }
 
+    private func grow(_ t: String) {
+        guard let r = reply else { return }
+        if streamed.isEmpty { r.font = .systemFont(ofSize: 13.5); r.textColor = Theme.text; status.stringValue = ui("chatWriting") }
+        streamed += t
+        r.stringValue = streamed
+        scroll.documentView?.scroll(NSPoint(x: 0, y: scroll.documentView?.bounds.height ?? 0))
+    }
+
+    // 다 받으면 마크다운 링크·굵게를 살려서 다시 씀 (링크는 눌러서 열림)
     private func finish(_ text: String) {
-        thinkingRow?.removeFromSuperview(); thinkingRow = nil
-        addMessage(text, mine: false)
+        if let r = reply {
+            let md = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))).map { NSMutableAttributedString($0) }
+                ?? NSMutableAttributedString(string: text)
+            let all = NSRange(location: 0, length: md.length)
+            md.addAttribute(.foregroundColor, value: Theme.text, range: all)
+            md.enumerateAttribute(.inlinePresentationIntent, in: all) { v, range, _ in
+                let bold = (v as? UInt).map { InlinePresentationIntent(rawValue: $0).contains(.stronglyEmphasized) } ?? false
+                md.addAttribute(.font, value: NSFont.systemFont(ofSize: 13.5, weight: bold ? .semibold : .regular), range: range)
+            }
+            r.allowsEditingTextAttributes = true
+            r.attributedStringValue = md
+        }
+        thinkingRow = nil; reply = nil
         started = true; busy = false
         makeFirstResponder(input)
     }

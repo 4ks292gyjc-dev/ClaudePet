@@ -222,13 +222,15 @@ final class FoodView: NSView {
 
 // MARK: - 펫
 final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    enum Act { case idle, walk, sit, sleep, dance, nav, hang, look, stretch, peek, dizzy, flip, wave, eat, climb, present, teeter, confused, awaitDrop }
+    enum Act { case idle, walk, sit, sleep, dance, nav, hang, look, stretch, peek, dizzy, flip, wave, eat, climb, present, teeter, confused, awaitDrop, work }
+    enum Tool { case write, laptop, read }   // 내가 쓰는 앱에 따라 꺼내는 도구
     struct Climb { var wid: Int; var wallX: CGFloat; var side: CGFloat; var up: Bool; var target: Seg; var slide = false }
     // 변환 팻말: 펫이 형식 팻말을 들어 보이고, 고른 건 위로 날아가고 나머진 떨어짐
     struct Pick { var urls: [URL]; var exts: [String]; var since: Int; var chosen: Int?; var endAt: Int? }
     var pick: Pick?, pickHover = -1, signRects: [NSRect] = [], swallowClick = false
     var jumpFrom: (wid: Int, y: CGFloat, x: CGFloat)?, stuck = 0   // 같은 자리로 도로 떨어지는 점프 감지
     var teeterLedge: Seg?
+    var tool = Tool.laptop, workStart = 0
     // 다른 앱에서 파일을 끌고 오는 중인지: 시스템 끌기 대지가 바뀌었고 버튼이 눌려 있으면
     var dragCount = NSPasteboard(name: .drag).changeCount, fileDrag = false
 
@@ -504,7 +506,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let dropDist = hypot(m.x - x, m.y - (y - spriteH / 2))
         // 파일을 들고 가까이 오면 멈춰서 두 팔 벌리고 기다림
         if fileDrag, !dragging, pick == nil, ground != nil, dropDist < 220 * S,
-           [.idle, .sit, .walk, .nav, .look, .stretch, .peek, .wave, .dance, .awaitDrop].contains(act) {
+           [.idle, .sit, .walk, .nav, .look, .stretch, .peek, .wave, .dance, .awaitDrop, .work].contains(act) {
             if act != .awaitDrop { act = .awaitDrop; say(line("dropHere"), 120) }
             actUntil = t + 30; walkTarget = nil; lookOverride = nil
         }
@@ -822,6 +824,13 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             dir = mx > x ? 1 : -1
             if t % 36 == 0 { hop(0, 10) }
             if t > actUntil { act = .idle; actUntil = t + 40; if chance(0.5) { talk("dropGone", 60) } }
+        case .work:
+            switch tool {
+            case .write: lookOverride = (-1, 0)                                   // 공책 쪽을 봄
+            case .read: lookOverride = ((t - workStart) % 80 < 40 ? -1 : 1, 0)    // 글줄 따라 눈이 왔다갔다
+            case .laptop: lookOverride = (0, 0)
+            }
+            if t > actUntil { lookOverride = nil; act = .idle; actUntil = t + secs(0.5, 1.5) }
         case .confused:
             lookOverride = (Int(sin(Double(t) / 10) * 1.6), -1)
             if t > actUntil { lookOverride = nil; startWalk(gr, run: false, toEdge: true) }
@@ -834,7 +843,9 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func decide(_ gr: Seg) {
         lookOverride = nil
         // Claude 가 일하는 중엔 바쁘게 뛰어다님 (달리기 + 창 사이 점프)
+        let work = toolFor(NSWorkspace.shared.frontmostApplication)
         if mood == .working {
+            if let w = work, chance(0.3) { startWork(w); return }   // 같이 일하기
             if chance(0.45), jumpSomewhere(gr) { return }
             startWalk(gr, run: chance(0.6), toEdge: chance(0.5)); return
         }
@@ -842,6 +853,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let mm = moveMul
         let chatterGap = settings.talk == 3 ? 60 * 12 : 60 * 40
         let options: [(Double, () -> Void)] = [
+            (work != nil ? 4 : 0, { self.startWork(work!) }),   // 내가 하는 작업을 따라 함
             (night ? 4 : 1.6, { self.act = .idle; self.actUntil = self.t + self.idleSecs(0.5, 2.5) }),
             (3, { self.startWalk(gr, run: false) }),
             (1.5 * mm, { self.startWalk(gr, run: true) }),
@@ -860,6 +872,11 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let total = options.reduce(0) { $0 + $1.0 }
         var r = Double.random(in: 0..<total)
         for (w, f) in options { if r < w { f(); return }; r -= w }
+    }
+
+    func startWork(_ tl: Tool) {
+        act = .work; tool = tl; workStart = t; actUntil = t + secs(8, 16); walkTarget = nil
+        talk(tl == .write ? "workWrite" : tl == .laptop ? "workLaptop" : "workRead", 80)
     }
 
     // 다른 창으로 원정 (점프·벽타기·떨어지기로 길 찾기)
@@ -1412,7 +1429,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let cx = v.bounds.width / 2
         let left = cx - 6 * U
         let sliding = act == .climb && climb?.slide == true
-        let sitting = act == .sit || act == .sleep || act == .eat || sliding
+        let sitting = act == .sit || act == .sleep || act == .eat || act == .work || sliding
         var legH: CGFloat = sitting ? 0 : ((dragging || act == .hang) ? 2 * U : U)
         var rowH = U
         var widen: CGFloat = 0
@@ -1440,6 +1457,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if isArm, act == .awaitDrop { ry += 2.2 + CGFloat(sin(Double(t) / 5)) * 0.5 }   // 두 팔 벌려 받을 준비
                 if isArm, act == .teeter { ry += (t / 4) % 2 == 0 ? 2.2 : 0.8 }   // 팔 허우적
                 if isArm, sliding { ry += 1.5 }
+                if isArm, act == .work, tool == .laptop { ry -= (c >= 10) == ((t / 5) % 2 == 0) ? 1.1 : 1.4 }   // 자판 두드리기
                 if isArm, act == .wave, (c >= 10) == (eyeDX >= 0) { ry += t % 20 < 10 ? 2 : 1.5 }
                 if isArm, act == .climb, (c >= 10) == ((t / 10) % 2 == 0) { ry += 0.6 }   // 번갈아 짚으며 오르기
                 let ox = (CGFloat(c) - 5.5) * widen / 6
@@ -1483,6 +1501,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 15 * S), .foregroundColor: NSColor.white]
             "?".draw(at: NSPoint(x: cx + 5 * U, y: top + 2 + CGFloat(sin(Double(t) / 6)) * 2), withAttributes: attrs)
         }
+        if act == .work { drawTool(left: left) }
         drawSigns(cx: cx, top: top)
         var text: String? = t < bubbleUntil ? bubble : nil
         if text == nil { text = mood == .working ? line("thinkingIdle") : (mood == .waiting ? line("waitingIdle") : nil) }
@@ -1501,7 +1520,84 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
+// 앱 → 도구. 글쓰기 앱은 공책+연필, 코딩·업무 앱은 노트북, PDF·책은 책
+func toolFor(_ app: NSRunningApplication?) -> Pet.Tool? {
+    guard let id = app?.bundleIdentifier?.lowercased(), id != Bundle.main.bundleIdentifier?.lowercased() else { return nil }
+    let write = ["com.apple.notes", "com.apple.textedit", "com.apple.iwork.pages", "com.microsoft.word", "com.hancom", "md.obsidian", "notion.id", "net.shinyfrog.bear", "com.microsoft.onenote", "com.apple.stickies"]
+    let laptop = ["com.apple.dt.xcode", "com.microsoft.vscode", "com.todesktop.230313mzl4w4u92", "com.apple.terminal", "com.googlecode.iterm2", "dev.warp", "com.jetbrains", "com.anthropic.claude", "com.microsoft.excel", "com.apple.iwork.numbers", "com.microsoft.powerpoint", "com.apple.iwork.keynote", "com.figma", "com.sublimetext", "dev.zed"]
+    let read = ["com.apple.preview", "com.adobe.reader", "com.adobe.acrobat", "com.apple.ibooksx", "com.amazon.kindle", "net.sourceforge.skim"]
+    if write.contains(where: id.hasPrefix) { return .write }
+    if laptop.contains(where: id.hasPrefix) { return .laptop }
+    if read.contains(where: id.hasPrefix) { return .read }
+    return nil
+}
+
 extension Pet {
+    // 작업 도구 (몸 앞에 그림, 앉은 자세라 몸 바닥이 y=0)
+    func drawTool(left: CGFloat) {
+        func box(_ c0: CGFloat, _ y0: CGFloat, _ w: CGFloat, _ h: CGFloat, _ col: NSColor) {
+            col.setFill(); NSRect(x: left + c0 * U, y: y0 * U, width: w * U, height: h * U).fill()
+        }
+        let el = t - workStart
+        switch tool {
+        case .laptop:
+            // 꺼내서 뚜껑을 펼치고, 끝날 때 다시 접음
+            let open = max(0, min(1, CGFloat(el) / 24, CGFloat(actUntil - t) / 24))
+            box(1, 0, 10, 0.7, NSColor(white: 0.32, alpha: 1))                     // 자판 바닥
+            box(2, 0.7, 8, 3.1 * open, NSColor(white: 0.8, alpha: 1))              // 뚜껑 뒷면
+            if open > 0.7 {
+                box(5.5, 0.7 + 3.1 * open / 2 - 0.5, 1, 1, NSColor(white: 0.95, alpha: 1))   // 뚜껑 가운데 불빛
+                box(2, 0.7 + 3.1 * open, 8, 0.35, NSColor(red: 0.6, green: 0.85, blue: 1, alpha: 0.45))   // 화면 빛이 얼굴에
+            }
+            if open >= 1, (t / 5) % 2 == 0 {   // 딸깍딸깍
+                box((t / 10) % 2 == 0 ? 0.2 : 10.8, 1.9, 0.4, 0.4, NSColor.white.withAlphaComponent(0.8))
+            }
+        case .write:
+            // 공책에 한 줄씩 써 내려가고, 세 줄 다 쓰면 새 쪽
+            box(0.8, 0.2, 6.6, 2.6, NSColor(red: 0.99, green: 0.97, blue: 0.9, alpha: 1))
+            box(0.8, 0.2, 6.6, 0.2, NSColor(red: 0.8, green: 0.76, blue: 0.68, alpha: 1))
+            for k in 0..<5 { box(1.3 + CGFloat(k) * 1.3, 2.6, 0.4, 0.4, NSColor(white: 0.55, alpha: 1)) }   // 스프링
+            box(1.6, 0.4, 0.12, 2.2, NSColor(red: 0.95, green: 0.55, blue: 0.55, alpha: 0.8))         // 여백 줄
+            let per = 70, page = el % (per * 3 + 30)
+            var tip = NSPoint(x: 2, y: 2.0)
+            for k in 0..<3 {
+                let ly = 2.0 - CGFloat(k) * 0.6
+                box(1.8, ly - 0.1, 5.4, 0.06, NSColor(red: 0.6, green: 0.75, blue: 0.95, alpha: 0.7))   // 줄
+                let len = max(0, min(1, CGFloat(page - k * per) / CGFloat(per))) * 4.8
+                var cx: CGFloat = 2
+                var i = 0
+                while cx < 2 + len {   // 삐뚤빼뚤 손글씨
+                    box(cx, ly, 0.35, i % 3 == 0 ? 0.4 : 0.25, NSColor(white: 0.25, alpha: 1))
+                    cx += 0.45; i += 1
+                }
+                if page >= k * per { tip = NSPoint(x: 2 + len, y: ly) }
+            }
+            // 연필: 끝은 쓰는 자리, 몸통은 오른쪽 위로 비스듬히
+            let bob = CGFloat(sin(Double(t) / 2)) * 0.12
+            let yellow = NSColor(red: 0.98, green: 0.78, blue: 0.2, alpha: 1)
+            let parts: [NSColor] = [NSColor(white: 0.2, alpha: 1), NSColor(red: 0.93, green: 0.8, blue: 0.6, alpha: 1),
+                                    yellow, yellow, NSColor(red: 0.95, green: 0.6, blue: 0.65, alpha: 1)]
+            for (i, col) in parts.enumerated() { box(tip.x + CGFloat(i) * 0.55, tip.y + 0.15 + bob + CGFloat(i) * 0.35, 0.55, 0.55, col) }
+            box(tip.x + 1.0, tip.y + 0.35 + bob, 0.9, 0.9, bodyColor)   // 연필 쥔 손 (눈은 안 가리게 낮게)
+        case .read:
+            // 펼친 책을 들고 읽다가 가끔 책장을 넘김
+            box(0.4, 0.5, 11.2, 3.2, NSColor(red: 0.52, green: 0.22, blue: 0.2, alpha: 1))
+            box(0.8, 0.8, 5, 2.7, NSColor(red: 0.99, green: 0.97, blue: 0.92, alpha: 1))
+            box(6.2, 0.8, 5, 2.7, NSColor(red: 0.99, green: 0.97, blue: 0.92, alpha: 1))
+            for k in 0..<3 {
+                let ly = 2.8 - CGFloat(k) * 0.65
+                box(1.3, ly, k == 2 ? 2.6 : 4, 0.18, NSColor(white: 0.6, alpha: 1))
+                box(6.7, ly, k == 1 ? 3 : 4, 0.18, NSColor(white: 0.6, alpha: 1))
+            }
+            let f = CGFloat(el % 160) / 24   // 160틱마다 24틱 동안 한 장 넘김
+            if f < 1 {
+                let w = abs(cos(f * .pi)) * 5
+                box(f < 0.5 ? 6 : 6 - w, 0.8, w, 2.7, NSColor(white: 0.9, alpha: 1))
+            }
+            box(-0.2, 1.6, 1.2, 1.2, bodyColor); box(11, 1.6, 1.2, 1.2, bodyColor)   // 책을 쥔 두 손
+        }
+    }
+
     // 형식 팻말: 하나씩 통통 튀어나와 흔들리고, 마우스를 올리면 들썩, 고르면 위로 날아감
     func drawSigns(cx: CGFloat, top: CGFloat) {
         signRects = []

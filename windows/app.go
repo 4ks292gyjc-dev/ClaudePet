@@ -5,10 +5,13 @@ package main
 // 창 만들기, 메시지 루프, 전역 훅(키보드·마우스·앞 창 바뀜), 메뉴, 트레이 아이콘, 대화창, 설정 창.
 
 import (
+	"bufio"
 	"bytes"
+	"encoding/json"
 	"math"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -510,9 +513,24 @@ func sendChat() {
 	pInvalidateRect.Call(chatBtn, 0, 1)
 	cont := chatStarted
 	go func() {
-		chatResults <- runClaude(msg, cont)
+		chatResults <- stripMarkdown(runClaude(msg, cont))
 		pPostMessageW.Call(chatHwnd, WM_CHATDONE, 0, 0)
 	}()
+}
+
+// 답 자리(chatThink 부터 끝까지)를 새 글로 바꿈
+func setReply(s string) {
+	n, _, _ := pGetWindowTextLengthW.Call(chatOut)
+	pSendMessageW.Call(chatOut, EM_SETSEL, chatThink, n)
+	pSendMessageW.Call(chatOut, EM_REPLACESEL, 0, ptr(u16("")))
+	appendChat("● " + s)
+}
+
+var mdLink = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
+
+// 대화 기록은 일반 글상자라 마크다운 링크·굵게를 글자만 남김
+func stripMarkdown(s string) string {
+	return strings.ReplaceAll(mdLink.ReplaceAllString(s, "$1"), "**", "")
 }
 
 func runClaude(msg string, cont bool) string {
@@ -524,15 +542,52 @@ func runClaude(msg string, cont bool) string {
 	if cont {
 		args = append(args, "--continue")
 	}
-	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용. Bash 는 승인받을 길이 없는데 있으면 curl 부터 시도하다 포기해서 뺌.
-	args = append(args, msg, "--allowedTools", "WebSearch", "WebFetch", "--disallowedTools", "Bash", "--append-system-prompt", assistantPrompt)
+	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘만 둠. 다른 도구가 있으면 Bash curl 을 시도하다 막히거나 하위 에이전트를 띄워 느려짐.
+	// 빠르게: haiku 모델, MCP 서버·설정 안 불러옴. 답은 stream-json 으로 받아 써지는 대로 보여 줌.
+	args = append(args, msg, "--model", "haiku", "--strict-mcp-config", "--setting-sources", "", "--tools", "WebSearch,WebFetch",
+		"--allowedTools", "WebSearch", "WebFetch", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+		"--append-system-prompt", assistantPrompt)
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = petDir // 펫 대화는 이 폴더의 세션으로 분리
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	runErr := cmd.Run()
-	if s := strings.TrimSpace(out.String()); s != "" {
+	var errb bytes.Buffer
+	cmd.Stderr = &errb
+	stdout, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		return "Couldn't run claude: " + err.Error()
+	}
+	var result, streamed string
+	sc := bufio.NewScanner(stdout)
+	sc.Buffer(make([]byte, 1<<20), 16<<20)
+	for sc.Scan() {
+		var ev struct {
+			Type   string
+			Result string
+			Event  struct {
+				ContentBlock struct{ Type string } `json:"content_block"`
+				Delta        struct{ Text string }
+			}
+		}
+		if json.Unmarshal(sc.Bytes(), &ev) != nil {
+			continue
+		}
+		switch {
+		case ev.Type == "result":
+			result = ev.Result
+		case ev.Event.ContentBlock.Type == "tool_use":
+			streamed = ""
+			onUI(func() { setReply(ui("chatSearching")) })
+		case ev.Event.Delta.Text != "":
+			streamed += ev.Event.Delta.Text
+			s := streamed
+			onUI(func() { setReply(s) })
+		}
+	}
+	runErr := cmd.Wait()
+	if s := strings.TrimSpace(result); s != "" {
+		return s
+	}
+	if s := strings.TrimSpace(streamed); s != "" {
 		return s
 	}
 	if s := strings.TrimSpace(errb.String()); s != "" {
@@ -560,10 +615,7 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 		for {
 			select {
 			case s := <-chatResults:
-				n, _, _ := pGetWindowTextLengthW.Call(chatOut)
-				pSendMessageW.Call(chatOut, EM_SETSEL, chatThink, n)
-				pSendMessageW.Call(chatOut, EM_REPLACESEL, 0, ptr(u16("")))
-				appendChat("● " + s + "\n\n")
+				setReply(s + "\n\n")
 				chatStarted, chatBusy = true, false
 				pInvalidateRect.Call(chatBtn, 0, 1)
 				continue

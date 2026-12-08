@@ -48,7 +48,34 @@ const (
 	actTeeter    // 턱 끝에서 휘청
 	actConfused  // 길이 막혀 갸웃
 	actAwaitDrop // 파일을 들고 오면 두 팔 벌려 기다림
+	actWork      // 내가 쓰는 앱에 맞춰 도구를 꺼내 같이 일함
 )
+
+// 작업 도구
+const (
+	toolWrite  = iota // 공책 + 연필
+	toolLaptop        // 노트북
+	toolRead          // 책
+)
+
+// 맨 앞 창의 앱 → 도구 (-1 은 해당 없음)
+func foregroundTool() int {
+	h, _, _ := pGetForegroundWindow.Call()
+	if h == 0 {
+		return -1
+	}
+	pid, _ := windowPID(h)
+	switch exeName(pid) {
+	case "notepad", "winword", "hwp", "hword", "obsidian", "notion", "onenote", "wordpad", "stikynot":
+		return toolWrite
+	case "code", "cursor", "devenv", "windowsterminal", "cmd", "powershell", "pwsh", "idea64", "pycharm64", "claude",
+		"excel", "powerpnt", "figma", "sublime_text", "zed", "rider64", "webstorm64":
+		return toolLaptop
+	case "acrord32", "acrobat", "sumatrapdf", "foxitpdfreader", "kindle":
+		return toolRead
+	}
+	return -1
+}
 
 type Mood int
 
@@ -137,6 +164,7 @@ type Pet struct {
 	jumpFrom           *jumpRec // 같은 자리로 도로 떨어지는 점프 감지
 	stuck              int
 	teeterLedge        *Seg
+	tool, workStart    int
 	pressFromFiles     bool // 탐색기·바탕화면에서 누르기 시작함 (파일을 끄는 중일 수 있음)
 	pressAtX, pressAtY float64
 	squashUntil        int
@@ -511,7 +539,7 @@ func (p *Pet) tick() {
 	fileDrag := p.pressFromFiles && keyDown(0x01) && math.Hypot(mx-p.pressAtX, my-p.pressAtY) > 12
 	if fileDrag && !p.dragging && p.pick == nil && p.ground != nil && math.Hypot(mx-p.x, my-(p.y-p.spriteH()/2)) < 220*p.S {
 		switch p.act {
-		case actIdle, actSit, actWalk, actNav, actLook, actStretch, actPeek, actWave, actDance, actAwaitDrop:
+		case actIdle, actSit, actWalk, actNav, actLook, actStretch, actPeek, actWave, actDance, actAwaitDrop, actWork:
 			// 파일을 들고 가까이 오면 멈춰서 두 팔 벌리고 기다림
 			if p.act != actAwaitDrop {
 				p.act = actAwaitDrop
@@ -1014,6 +1042,24 @@ func (p *Pet) behave() {
 				p.talk("dropGone", 60)
 			}
 		}
+	case actWork:
+		switch p.tool {
+		case toolWrite:
+			p.lookOverride = &[2]int{-1, 0} // 공책 쪽을 봄
+		case toolRead:
+			lx := 1 // 글줄 따라 눈이 왔다갔다
+			if (p.t-p.workStart)%80 < 40 {
+				lx = -1
+			}
+			p.lookOverride = &[2]int{lx, 0}
+		default:
+			p.lookOverride = &[2]int{0, 0}
+		}
+		if p.t > p.actUntil {
+			p.lookOverride = nil
+			p.act = actIdle
+			p.actUntil = p.t + secs(0.5, 1.5)
+		}
 	case actConfused:
 		p.lookOverride = &[2]int{int(math.Sin(float64(p.t)/10) * 1.6), -1}
 		if p.t > p.actUntil {
@@ -1025,7 +1071,12 @@ func (p *Pet) behave() {
 
 func (p *Pet) decide(gr Seg) {
 	p.lookOverride = nil
+	work := foregroundTool()
 	if p.mood == moodWorking {
+		if work >= 0 && chance(0.3) { // 같이 일하기
+			p.startWork(work)
+			return
+		}
 		if chance(0.45) && p.jumpSomewhere(gr) {
 			return
 		}
@@ -1047,11 +1098,16 @@ func (p *Pet) decide(gr Seg) {
 	if p.t-p.lastChatter <= chatterGap {
 		chatterW = 0
 	}
+	workW := 0.0
+	if work >= 0 {
+		workW = 4 // 내가 하는 작업을 따라 함
+	}
 	type opt struct {
 		w float64
 		f func()
 	}
 	options := []opt{
+		{workW, func() { p.startWork(work) }},
 		{nightW(4, 1.6), func() { p.act = actIdle; p.actUntil = p.t + p.idleSecs(0.5, 2.5) }},
 		{3, func() { p.startWalk(gr, false, false) }},
 		{1.5 * mm, func() { p.startWalk(gr, true, false) }},
@@ -1110,6 +1166,13 @@ func (p *Pet) explore(gr Seg) {
 	if chance(0.5) {
 		p.talk("explore", 70)
 	}
+}
+
+func (p *Pet) startWork(tl int) {
+	p.act, p.tool, p.workStart = actWork, tl, p.t
+	p.actUntil = p.t + secs(8, 16)
+	p.walkTarget = nil
+	p.talk([]string{"workWrite", "workLaptop", "workRead"}[tl], 80)
 }
 
 func (p *Pet) startWalk(gr Seg, run, toEdge bool) {

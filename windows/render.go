@@ -33,7 +33,7 @@ func (p *Pet) render() {
 	base := float64(p.H)
 	left := cx - 6*U
 	sliding := p.act == actClimb && p.climb != nil && p.climb.Slide
-	sitting := p.act == actSit || p.act == actSleep || p.act == actEat || sliding
+	sitting := p.act == actSit || p.act == actSleep || p.act == actEat || p.act == actWork || sliding
 	legH := U
 	if sitting {
 		legH = 0
@@ -96,6 +96,13 @@ func (p *Pet) render() {
 			}
 			if isArm && sliding {
 				y -= 1.5 * rowH
+			}
+			if isArm && p.act == actWork && p.tool == toolLaptop { // 자판 두드리기
+				if (c >= 10) == ((p.t/5)%2 == 0) {
+					y += 1.1 * rowH
+				} else {
+					y += 1.4 * rowH
+				}
 			}
 			if isArm && p.act == actWave && (c >= 10) == (p.eyeDX >= 0) {
 				if p.t%20 < 10 {
@@ -163,6 +170,9 @@ func (p *Pet) render() {
 			}
 		}
 	}
+	if p.act == actWork {
+		p.drawTool(left, base)
+	}
 	p.drawSigns(cx, top)
 	text := ""
 	if p.t < p.bubbleUntil {
@@ -182,6 +192,92 @@ func (p *Pet) render() {
 }
 
 // 형식 팻말: 하나씩 통통 튀어나와 흔들리고, 마우스를 올리면 들썩, 고르면 위로 날아감
+// 작업 도구 (몸 앞, 앉은 자세라 몸 바닥이 base). 칸 단위 좌표는 아래에서 위로.
+func (p *Pet) drawTool(left, base float64) {
+	U := p.U
+	box := func(c0, y0, w, h float64, col uint32) {
+		p.surf.fill(left+c0*U, base-(y0+h)*U, w*U, h*U, col)
+	}
+	el := p.t - p.workStart
+	body := bodyColor()
+	switch p.tool {
+	case toolLaptop:
+		// 꺼내서 뚜껑을 펼치고, 끝날 때 다시 접음
+		open := math.Max(0, math.Min(1, math.Min(float64(el)/24, float64(p.actUntil-p.t)/24)))
+		box(1, 0, 10, 0.7, 0xFF525252)
+		box(2, 0.7, 8, 3.1*open, 0xFFCCCCCC)
+		if open > 0.7 {
+			box(5.5, 0.7+3.1*open/2-0.5, 1, 1, 0xFFF2F2F2)
+			box(2, 0.7+3.1*open, 8, 0.35, 0x73456273) // 화면 빛이 얼굴에 (미리 곱한 반투명)
+		}
+		if open >= 1 && (p.t/5)%2 == 0 { // 딸깍딸깍
+			x := 10.8
+			if (p.t/10)%2 == 0 {
+				x = 0.2
+			}
+			box(x, 1.9, 0.4, 0.4, 0xCCCCCCCC)
+		}
+	case toolWrite:
+		// 공책에 한 줄씩 써 내려가고, 세 줄 다 쓰면 새 쪽
+		box(0.8, 0.2, 6.6, 2.6, 0xFFFCF7E6)
+		box(0.8, 0.2, 6.6, 0.2, 0xFFCCC2AD)
+		for k := 0; k < 5; k++ {
+			box(1.3+float64(k)*1.3, 2.6, 0.4, 0.4, 0xFF8C8C8C) // 스프링
+		}
+		box(1.6, 0.4, 0.12, 2.2, 0xFFF28C8C) // 여백 줄
+		per := 70
+		page := el % (per*3 + 30)
+		tipX, tipY := 2.0, 2.0
+		for k := 0; k < 3; k++ {
+			ly := 2.0 - float64(k)*0.6
+			box(1.8, ly-0.1, 5.4, 0.06, 0xFF99BFF2)
+			l := math.Max(0, math.Min(1, float64(page-k*per)/float64(per))) * 4.8
+			for i, x := 0, 2.0; x < 2+l; i, x = i+1, x+0.45 { // 삐뚤빼뚤 손글씨
+				h := 0.25
+				if i%3 == 0 {
+					h = 0.4
+				}
+				box(x, ly, 0.35, h, 0xFF404040)
+			}
+			if page >= k*per {
+				tipX, tipY = 2+l, ly
+			}
+		}
+		bob := math.Sin(float64(p.t)/2) * 0.12
+		for i, c := range []uint32{0xFF333333, 0xFFEDCC99, 0xFFFAC733, 0xFFFAC733, 0xFFF299A6} { // 연필
+			box(tipX+float64(i)*0.55, tipY+0.15+bob+float64(i)*0.35, 0.55, 0.55, c)
+		}
+		box(tipX+1.0, tipY+0.35+bob, 0.9, 0.9, body) // 연필 쥔 손
+	case toolRead:
+		// 펼친 책을 들고 읽다가 가끔 책장을 넘김
+		box(0.4, 0.5, 11.2, 3.2, 0xFF853833)
+		box(0.8, 0.8, 5, 2.7, 0xFFFCF7EB)
+		box(6.2, 0.8, 5, 2.7, 0xFFFCF7EB)
+		for k := 0; k < 3; k++ {
+			ly := 2.8 - float64(k)*0.65
+			w1, w2 := 4.0, 4.0
+			if k == 2 {
+				w1 = 2.6
+			}
+			if k == 1 {
+				w2 = 3
+			}
+			box(1.3, ly, w1, 0.18, 0xFF999999)
+			box(6.7, ly, w2, 0.18, 0xFF999999)
+		}
+		if f := float64(el%160) / 24; f < 1 { // 160틱마다 한 장 넘김
+			w := math.Abs(math.Cos(f*math.Pi)) * 5
+			x := 6.0
+			if f >= 0.5 {
+				x = 6 - w
+			}
+			box(x, 0.8, w, 2.7, 0xFFE6E6E6)
+		}
+		box(-0.2, 1.6, 1.2, 1.2, body) // 책을 쥔 두 손
+		box(11, 1.6, 1.2, 1.2, body)
+	}
+}
+
 func (p *Pet) drawSigns(cx, top float64) {
 	p.signRects = p.signRects[:0]
 	pk := p.pick

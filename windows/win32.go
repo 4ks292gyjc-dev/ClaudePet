@@ -45,6 +45,7 @@ var (
 	pSetWinEventHook               = user32.NewProc("SetWinEventHook")
 	pGetAsyncKeyState              = user32.NewProc("GetAsyncKeyState")
 	pWindowFromPoint               = user32.NewProc("WindowFromPoint")
+	pGetForegroundWindow           = user32.NewProc("GetForegroundWindow")
 	pGetAncestor                   = user32.NewProc("GetAncestor")
 	pCreatePopupMenu               = user32.NewProc("CreatePopupMenu")
 	pAppendMenuW                   = user32.NewProc("AppendMenuW")
