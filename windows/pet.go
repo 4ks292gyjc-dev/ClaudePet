@@ -44,9 +44,10 @@ const (
 	actWave
 	actEat
 	actClimb
-	actPresent  // 변환 팻말 들어 보이기
-	actTeeter   // 턱 끝에서 휘청
-	actConfused // 길이 막혀 갸웃
+	actPresent   // 변환 팻말 들어 보이기
+	actTeeter    // 턱 끝에서 휘청
+	actConfused  // 길이 막혀 갸웃
+	actAwaitDrop // 파일을 들고 오면 두 팔 벌려 기다림
 )
 
 type Mood int
@@ -136,6 +137,8 @@ type Pet struct {
 	jumpFrom           *jumpRec // 같은 자리로 도로 떨어지는 점프 감지
 	stuck              int
 	teeterLedge        *Seg
+	pressFromFiles     bool // 탐색기·바탕화면에서 누르기 시작함 (파일을 끄는 중일 수 있음)
+	pressAtX, pressAtY float64
 	squashUntil        int
 	eyeDX, eyeDY       int
 	lookOverride       *[2]int
@@ -504,6 +507,20 @@ func (p *Pet) tick() {
 	if p.lookOverride != nil && p.lookOverrideUntil > 0 && p.t > p.lookOverrideUntil {
 		p.lookOverride = nil
 		p.lookOverrideUntil = 0
+	}
+	fileDrag := p.pressFromFiles && keyDown(0x01) && math.Hypot(mx-p.pressAtX, my-p.pressAtY) > 12
+	if fileDrag && !p.dragging && p.pick == nil && p.ground != nil && math.Hypot(mx-p.x, my-(p.y-p.spriteH()/2)) < 220*p.S {
+		switch p.act {
+		case actIdle, actSit, actWalk, actNav, actLook, actStretch, actPeek, actWave, actDance, actAwaitDrop:
+			// 파일을 들고 가까이 오면 멈춰서 두 팔 벌리고 기다림
+			if p.act != actAwaitDrop {
+				p.act = actAwaitDrop
+				p.say(line("dropHere", ""), 120)
+			}
+			p.actUntil = p.t + 30
+			p.walkTarget = nil
+			p.lookOverride = nil
+		}
 	}
 	if pk := p.pick; pk != nil {
 		wx, wy := mx-(p.x-float64(p.W)/2), my-(p.y-float64(p.H))
@@ -982,6 +999,20 @@ func (p *Pet) behave() {
 				p.act = actIdle
 			}
 			p.teeterLedge = nil
+		}
+	case actAwaitDrop:
+		// 커서 쪽을 보고 통통 (팔은 그리기에서 벌림). 파일이 멀어지면 아쉬워함
+		mx, _ := cursorPos()
+		p.dir = sgn(mx - p.x)
+		if p.t%36 == 0 {
+			p.hop(0, 10)
+		}
+		if p.t > p.actUntil {
+			p.act = actIdle
+			p.actUntil = p.t + 40
+			if chance(0.5) {
+				p.talk("dropGone", 60)
+			}
 		}
 	case actConfused:
 		p.lookOverride = &[2]int{int(math.Sin(float64(p.t)/10) * 1.6), -1}
@@ -1684,6 +1715,19 @@ func (p *Pet) onAppActivated(hwnd uintptr) {
 
 func (p *Pet) onGlobalClick() {
 	p.lastInputTick = p.t
+	// shortcut: 파일 끌기는 탐색기·바탕화면에서 누르고 움직이는 것으로 짐작함, 정확히 하려면 IDropTarget 으로 바꿀 것
+	mx, my := cursorPos()
+	p.pressAtX, p.pressAtY = mx, my
+	h, _, _ := pWindowFromPoint.Call(uintptr(int32(mx)) | uintptr(int32(my))<<32)
+	root, _, _ := pGetAncestor.Call(h, 2) // GA_ROOT
+	cls := make([]uint16, 64)
+	pGetClassNameW.Call(root, ptr(&cls[0]), 64)
+	switch syscall.UTF16ToString(cls) {
+	case "CabinetWClass", "Progman", "WorkerW":
+		p.pressFromFiles = true
+	default:
+		p.pressFromFiles = false
+	}
 	p.wake()
 	p.clickTimes = append(p.clickTimes, p.t)
 	kept := p.clickTimes[:0]

@@ -220,75 +220,17 @@ final class FoodView: NSView {
     }
 }
 
-// MARK: - 대화창
-final class ChatPanel: NSPanel {
-    let output = NSTextView()
-    let input = NSTextField()
-    var started = false
-    var busy = false { didSet { input.isEnabled = !busy } }
-
-    init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 360, height: 300),
-                   styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
-        title = ui("chatTitle")
-        level = .floating
-        isReleasedWhenClosed = false
-        hidesOnDeactivate = false   // 다른 앱을 눌러도 사라졌다 나타나지 않게
-        let scroll = NSScrollView(frame: NSRect(x: 8, y: 40, width: 344, height: 252))
-        scroll.autoresizingMask = [.width, .height]
-        scroll.hasVerticalScroller = true
-        output.isEditable = false
-        output.autoresizingMask = [.width]
-        scroll.documentView = output
-        input.frame = NSRect(x: 8, y: 8, width: 344, height: 24)
-        input.autoresizingMask = [.width]
-        input.placeholderString = ui("chatPlaceholder")
-        input.target = self; input.action = #selector(send)
-        contentView?.addSubview(scroll); contentView?.addSubview(input)
-    }
-
-    func append(_ s: String) {
-        output.textStorage?.append(NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.textColor]))
-        output.scrollToEndOfDocument(nil)
-    }
-
-    @objc func send() {
-        let msg = input.stringValue.trimmingCharacters(in: .whitespaces)
-        guard !msg.isEmpty, !busy else { return }
-        input.stringValue = ""; busy = true
-        append("\(ui("you")): \(msg)\n")
-        let p = Process()
-        // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 $1 로 넘겨 셸 해석을 피함.
-        p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용 (안내문은 lines.json 의 assistantPrompt).
-        // Bash 는 여기서 승인받을 길이 없는데, 있으면 curl 부터 시도하다 포기해서 아예 뺌.
-        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --allowedTools WebSearch WebFetch --disallowedTools Bash --append-system-prompt \"$2\"",
-                       "zsh", msg, langData["assistantPrompt"] as? String ?? ""]
-        p.currentDirectoryURL = petDir
-        let out = Pipe(), err = Pipe()
-        p.standardOutput = out; p.standardError = err
-        p.terminationHandler = { [weak self] _ in
-            let o = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            let e = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            let text = o.trimmingCharacters(in: .whitespacesAndNewlines)
-            DispatchQueue.main.async {
-                self?.append("Claude: \(text.isEmpty ? e.trimmingCharacters(in: .whitespacesAndNewlines) : text)\n\n")
-                self?.started = true; self?.busy = false
-            }
-        }
-        do { try p.run() } catch { append("Couldn't run claude: \(error)\n"); busy = false }
-    }
-}
-
 // MARK: - 펫
 final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    enum Act { case idle, walk, sit, sleep, dance, nav, hang, look, stretch, peek, dizzy, flip, wave, eat, climb, present, teeter, confused }
+    enum Act { case idle, walk, sit, sleep, dance, nav, hang, look, stretch, peek, dizzy, flip, wave, eat, climb, present, teeter, confused, awaitDrop }
     struct Climb { var wid: Int; var wallX: CGFloat; var side: CGFloat; var up: Bool; var target: Seg; var slide = false }
     // 변환 팻말: 펫이 형식 팻말을 들어 보이고, 고른 건 위로 날아가고 나머진 떨어짐
     struct Pick { var urls: [URL]; var exts: [String]; var since: Int; var chosen: Int?; var endAt: Int? }
     var pick: Pick?, pickHover = -1, signRects: [NSRect] = [], swallowClick = false
     var jumpFrom: (wid: Int, y: CGFloat, x: CGFloat)?, stuck = 0   // 같은 자리로 도로 떨어지는 점프 감지
     var teeterLedge: Seg?
+    // 다른 앱에서 파일을 끌고 오는 중인지: 시스템 끌기 대지가 바뀌었고 버튼이 눌려 있으면
+    var dragCount = NSPasteboard(name: .drag).changeCount, fileDrag = false
 
     let S = screenScale
     var W: CGFloat { 300 * S * max(1, settings.size) }
@@ -555,6 +497,17 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let e = p.endAt, t - e > 24 { pick = nil; pickHover = -1 }
             else if p.endAt == nil, t - p.since > 60 * 20 { cancelPick() }
         }
+        let held = NSEvent.pressedMouseButtons & 1 != 0
+        let dpb = NSPasteboard(name: .drag)
+        if dpb.changeCount != dragCount { dragCount = dpb.changeCount; fileDrag = held && (dpb.types?.contains(.fileURL) ?? false) }
+        if !held { fileDrag = false }
+        let dropDist = hypot(m.x - x, m.y - (y - spriteH / 2))
+        // 파일을 들고 가까이 오면 멈춰서 두 팔 벌리고 기다림
+        if fileDrag, !dragging, pick == nil, ground != nil, dropDist < 220 * S,
+           [.idle, .sit, .walk, .nav, .look, .stretch, .peek, .wave, .dance, .awaitDrop].contains(act) {
+            if act != .awaitDrop { act = .awaitDrop; say(line("dropHere"), 120) }
+            actUntil = t + 30; walkTarget = nil; lookOverride = nil
+        }
         if t % 4 == 0 { refreshWorld() } else { followAttachedWindow() }
         if t % 30 == 0 { updateMood() }
         updateFood()
@@ -579,7 +532,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastMouse = m
 
         let spriteRect = CGRect(x: x - spriteHalfW - 4, y: y - spriteH - 4, width: spriteHalfW * 2 + 8, height: spriteH + 8)
-        window.ignoresMouseEvents = !(dragging || spriteRect.contains(m) || pickHover >= 0)
+        window.ignoresMouseEvents = !(dragging || spriteRect.contains(m) || pickHover >= 0 || (fileDrag && dropDist < 70 * S))
         place()
         view.needsDisplay = true
     }
@@ -863,6 +816,12 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let s = teeterLedge { stepOnto(s, dir: dir, from: gr) } else { act = .idle }
                 teeterLedge = nil
             }
+        case .awaitDrop:
+            // 커서 쪽을 보고 통통 (팔은 그리기에서 벌림). 파일이 멀어지면 아쉬워함
+            let mx = cg(NSEvent.mouseLocation).x
+            dir = mx > x ? 1 : -1
+            if t % 36 == 0 { hop(0, 10) }
+            if t > actUntil { act = .idle; actUntil = t + 40; if chance(0.5) { talk("dropGone", 60) } }
         case .confused:
             lookOverride = (Int(sin(Double(t) / 10) * 1.6), -1)
             if t > actUntil { lookOverride = nil; startWalk(gr, run: false, toEdge: true) }
@@ -1478,6 +1437,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 var ry = CGFloat(5 - r)
                 let isArm = c == 0 || c == 1 || c == 10 || c == 11
                 if isArm, act == .hang || act == .present { ry += 2.5 }
+                if isArm, act == .awaitDrop { ry += 2.2 + CGFloat(sin(Double(t) / 5)) * 0.5 }   // 두 팔 벌려 받을 준비
                 if isArm, act == .teeter { ry += (t / 4) % 2 == 0 ? 2.2 : 0.8 }   // 팔 허우적
                 if isArm, sliding { ry += 1.5 }
                 if isArm, act == .wave, (c >= 10) == (eyeDX >= 0) { ry += t % 20 < 10 ? 2 : 1.5 }

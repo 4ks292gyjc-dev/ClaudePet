@@ -524,6 +524,16 @@
     "That's not it…",
     "No way through?",
     "Hmm… somewhere else!"
+   ],
+   "dropHere": [
+    "Drop it here!",
+    "Ooh, for me?",
+    "Gimme gimme!",
+    "I'll take it!"
+   ],
+   "dropGone": [
+    "Aww, not for me?",
+    "Huh, never mind."
    ]
   },
   "ui": {
@@ -536,7 +546,7 @@
    "settings": "Settings…",
    "quit": "Quit ClaudePet",
    "chatTitle": "Chat with Claude",
-   "chatPlaceholder": "Ask anything (e.g. today's weather), press Enter",
+   "chatPlaceholder": "Ask Claude anything…",
    "send": "Send",
    "you": "You",
    "settingsTitle": "ClaudePet Settings",
@@ -582,7 +592,6 @@
    "axNeeded": "Typing reactions need Accessibility permission",
    "axOpen": "Open permission settings",
    "showFullScreen": "Show over full-screen apps",
-   "convertTo": "Convert to %@",
    "converting": "Converting…",
    "converted": "Done! Saved next to the original.",
    "convertFailed": "Couldn't convert that one.",
@@ -590,7 +599,14 @@
    "needFfmpeg": "I need ffmpeg for this. Opened its page!",
    "needOffice": "I need LibreOffice for this. Opened its page!",
    "convertAsk": "Which one?",
-   "convertCancel": "Maybe next time!"
+   "convertCancel": "Maybe next time!",
+   "chatHello": "What can I help with?",
+   "chatHint": "Weather, news, exchange rates, or anything about Claude.",
+   "chatSuggest1": "What's the weather today?",
+   "chatSuggest2": "Today's USD to KRW rate",
+   "chatSuggest3": "Top news headlines today",
+   "chatThinking": "Thinking…",
+   "chatReady": "Ready · web search on"
   },
   "guide": [
    {
@@ -1257,6 +1273,16 @@
     "이게 아닌데…",
     "길이 없네?",
     "음… 딴 데로!"
+   ],
+   "dropHere": [
+    "여기 놓아줘!",
+    "오, 나 주는 거야?",
+    "줘 줘!",
+    "내가 받을게!"
+   ],
+   "dropGone": [
+    "에이, 안 주는 거야?",
+    "뭐야, 아니구나"
    ]
   },
   "ui": {
@@ -1269,7 +1295,7 @@
    "settings": "설정…",
    "quit": "ClaudePet 종료",
    "chatTitle": "Claude와 대화",
-   "chatPlaceholder": "무엇이든 물어보세요 (예: 오늘 날씨) 후 Enter",
+   "chatPlaceholder": "Claude에게 무엇이든 물어보세요…",
    "send": "보내기",
    "you": "나",
    "settingsTitle": "ClaudePet 설정",
@@ -1315,7 +1341,6 @@
    "axNeeded": "타이핑 반응에는 손쉬운 사용 권한이 필요해요",
    "axOpen": "권한 설정 열기",
    "showFullScreen": "전체 화면 앱 위에서도 보이기",
-   "convertTo": "%@로 변환",
    "converting": "변환 중…",
    "converted": "완료! 원본 옆에 저장했어요",
    "convertFailed": "변환에 실패했어요",
@@ -1323,7 +1348,14 @@
    "needFfmpeg": "ffmpeg가 필요해요. 설치 페이지를 열었어요!",
    "needOffice": "LibreOffice가 필요해요. 설치 페이지를 열었어요!",
    "convertAsk": "어떤 걸로 바꿀까?",
-   "convertCancel": "다음에 바꿔 줄게!"
+   "convertCancel": "다음에 바꿔 줄게!",
+   "chatHello": "무엇을 도와드릴까요?",
+   "chatHint": "날씨, 뉴스, 환율이나 Claude 사용법까지 물어보세요.",
+   "chatSuggest1": "오늘 날씨 어때?",
+   "chatSuggest2": "오늘 달러 환율 알려줘",
+   "chatSuggest3": "오늘 주요 뉴스 요약해줘",
+   "chatThinking": "생각하는 중…",
+   "chatReady": "준비됨 · 웹 검색 사용"
   },
   "guide": [
    {
@@ -1902,6 +1934,16 @@
     "ちがうなぁ…",
     "道がない？",
     "うーん…別のとこ！"
+   ],
+   "dropHere": [
+    "ここに置いて！",
+    "わたしにくれるの？",
+    "ちょうだい！",
+    "受け取るよ！"
+   ],
+   "dropGone": [
+    "えー、くれないの？",
+    "なーんだ"
    ]
   },
   "ui": {
@@ -1914,7 +1956,7 @@
    "settings": "設定…",
    "quit": "ClaudePet を終了",
    "chatTitle": "Claude と話す",
-   "chatPlaceholder": "なんでも聞いてね（例: 今日の天気）Enter で送信",
+   "chatPlaceholder": "Claude になんでも聞いてね…",
    "send": "送信",
    "you": "あなた",
    "settingsTitle": "ClaudePet 設定",
@@ -1960,7 +2002,6 @@
    "axNeeded": "タイピングへの反応にはアクセシビリティの許可が必要です",
    "axOpen": "許可の設定を開く",
    "showFullScreen": "全画面アプリの上にも表示",
-   "convertTo": "%@に変換",
    "converting": "変換中…",
    "converted": "完了！元のファイルの隣に保存したよ",
    "convertFailed": "変換に失敗しました",
@@ -1968,7 +2009,14 @@
    "needFfmpeg": "ffmpegが必要だよ。ページを開いたよ！",
    "needOffice": "LibreOfficeが必要だよ。ページを開いたよ！",
    "convertAsk": "どれにする？",
-   "convertCancel": "またこんどね！"
+   "convertCancel": "またこんどね！",
+   "chatHello": "何をお手伝いしましょう？",
+   "chatHint": "天気、ニュース、為替、Claude の使い方もどうぞ。",
+   "chatSuggest1": "今日の天気は？",
+   "chatSuggest2": "今日のドル円レート",
+   "chatSuggest3": "今日の主なニュース",
+   "chatThinking": "考え中…",
+   "chatReady": "準備完了 · ウェブ検索あり"
   },
   "guide": [
    {

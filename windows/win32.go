@@ -44,6 +44,8 @@ var (
 	pCallNextHookEx                = user32.NewProc("CallNextHookEx")
 	pSetWinEventHook               = user32.NewProc("SetWinEventHook")
 	pGetAsyncKeyState              = user32.NewProc("GetAsyncKeyState")
+	pWindowFromPoint               = user32.NewProc("WindowFromPoint")
+	pGetAncestor                   = user32.NewProc("GetAncestor")
 	pCreatePopupMenu               = user32.NewProc("CreatePopupMenu")
 	pAppendMenuW                   = user32.NewProc("AppendMenuW")
 	pTrackPopupMenu                = user32.NewProc("TrackPopupMenu")
@@ -74,6 +76,16 @@ var (
 	pSetBkMode             = gdi32.NewProc("SetBkMode")
 	pSetTextColor          = gdi32.NewProc("SetTextColor")
 	pTextOutW              = gdi32.NewProc("TextOutW")
+	pCreateSolidBrush      = gdi32.NewProc("CreateSolidBrush")
+	pCreatePen             = gdi32.NewProc("CreatePen")
+	pSetBkColor            = gdi32.NewProc("SetBkColor")
+	pRoundRect             = gdi32.NewProc("RoundRect")
+	pFillRect              = user32.NewProc("FillRect")
+	pDrawTextW             = user32.NewProc("DrawTextW")
+	pBeginPaint            = user32.NewProc("BeginPaint")
+	pEndPaint              = user32.NewProc("EndPaint")
+	pInvalidateRect        = user32.NewProc("InvalidateRect")
+	pDwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
 	pGetTextExtentPoint32W = gdi32.NewProc("GetTextExtentPoint32W")
 	pGdiFlush              = gdi32.NewProc("GdiFlush")
 
@@ -146,6 +158,22 @@ const (
 
 type POINT struct{ X, Y int32 }
 type RECT struct{ Left, Top, Right, Bottom int32 }
+
+type PAINTSTRUCT struct {
+	Hdc         uintptr
+	Erase       int32
+	Paint       RECT
+	Restore     int32
+	IncUpdate   int32
+	RGBReserved [32]byte
+}
+
+type DRAWITEMSTRUCT struct {
+	CtlType, CtlID, ItemID, ItemAction, ItemState uint32
+	HwndItem, Hdc                                 uintptr
+	Item                                          RECT
+	ItemData                                      uintptr
+}
 type SIZE struct{ CX, CY int32 }
 type MSG struct {
 	Hwnd    uintptr

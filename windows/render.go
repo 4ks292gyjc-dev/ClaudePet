@@ -84,6 +84,9 @@ func (p *Pet) render() {
 			if isArm && (p.act == actHang || p.act == actPresent) {
 				y -= 2.5 * rowH
 			}
+			if isArm && p.act == actAwaitDrop { // 두 팔 벌려 받을 준비
+				y -= (2.2 + math.Sin(float64(p.t)/5)*0.5) * rowH
+			}
 			if isArm && p.act == actTeeter { // 팔 허우적
 				if (p.t/4)%2 == 0 {
 					y -= 2.2 * rowH

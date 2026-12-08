@@ -70,6 +70,9 @@ var (
 	chatStarted bool
 	chatBusy    bool
 	chatPlaced  bool
+	chatThink   uintptr // "생각하는 중" 줄이 시작하는 글자 위치 (답이 오면 그 자리를 답으로 바꿈)
+	chatBg      uintptr
+	chatField   uintptr
 	chatResults = make(chan string, 8)
 	setHwnd     uintptr
 	uiFont      uintptr
@@ -126,7 +129,9 @@ func run(openSettings bool) {
 	}
 	makeUIFont()
 	registerClass("ClaudePetLayer", syscall.NewCallback(layerProc), CS_DBLCLKS, 0)
-	registerClass("ClaudePetChat", syscall.NewCallback(chatProc), 0, 6)
+	chatBg, _, _ = pCreateSolidBrush.Call(clrBg)
+	chatField, _, _ = pCreateSolidBrush.Call(clrField)
+	registerClass("ClaudePetChat", syscall.NewCallback(chatProc), 0, chatBg)
 	registerClass("ClaudePetSettings", syscall.NewCallback(settingsProc), 0, 6)
 	registerClass("ClaudePetGuide", syscall.NewCallback(guideProc), 0, 6)
 
@@ -405,9 +410,16 @@ func (p *Pet) openChat() {
 	if chatHwnd == 0 {
 		chatHwnd, _, _ = pCreateWindowExW.Call(WS_EX_TOPMOST, ptr(u16("ClaudePetChat")), ptr(u16(ui("chatTitle"))),
 			WS_OVERLAPPEDWINDOW&^WS_MAXIMIZEBOX, 0, 0, uintptr(w), uintptr(h), 0, 0, hinst, 0)
-		chatOut = child("EDIT", "", WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL, WS_EX_CLIENTEDGE, 8, 8, 340, 240, chatHwnd, 10)
-		chatIn = child("EDIT", "", ES_AUTOHSCROLL|WS_TABSTOP, WS_EX_CLIENTEDGE, 8, 256, 270, 26, chatHwnd, 11)
-		chatBtn = child("BUTTON", ui("send"), BS_DEFPUSHBUTTON|WS_TABSTOP, 0, 284, 256, 64, 26, chatHwnd, 1)
+		// Win11: 제목줄을 본문과 같은 아이보리로, 모서리 둥글게 (그 전 버전에선 무시됨)
+		for _, a := range [][2]uint32{{35, clrBg}, {36, clrText}, {33, 2}} {
+			v := a[1]
+			pDwmSetWindowAttribute.Call(chatHwnd, uintptr(a[0]), ptr(&v), 4)
+		}
+		chatOut = child("EDIT", "", WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL, 0, 8, 8, 340, 240, chatHwnd, 10)
+		chatIn = child("EDIT", "", ES_AUTOHSCROLL|WS_TABSTOP, 0, 8, 256, 270, 26, chatHwnd, 11)
+		chatBtn = child("BUTTON", ui("send"), BS_OWNERDRAW|WS_TABSTOP, 0, 284, 256, 64, 26, chatHwnd, 1)
+		pSendMessageW.Call(chatIn, EM_SETCUEBANNER, 1, ptr(u16(ui("chatPlaceholder"))))
+		appendChat(ui("chatHello") + "\n" + ui("chatHint") + "\n\n")
 		layoutChat()
 	}
 	// 처음 열 때만 펫 근처에 둠. 그 뒤엔 사용자가 옮긴 자리 유지 (펫을 누를 때마다 순간이동하던 문제)
@@ -426,11 +438,54 @@ func (p *Pet) openChat() {
 func layoutChat() {
 	var r RECT
 	pGetClientRect.Call(chatHwnd, ptr(&r))
-	m, bh, bw := int(8*dpiK), int(28*dpiK), int(70*dpiK)
+	m, bh, bw := int(14*dpiK), int(40*dpiK), int(64*dpiK)
 	W, H := int(r.Right), int(r.Bottom)
-	pMoveWindow.Call(chatOut, uintptr(m), uintptr(m), uintptr(W-2*m), uintptr(H-3*m-bh), 1)
-	pMoveWindow.Call(chatIn, uintptr(m), uintptr(H-m-bh), uintptr(W-3*m-bw), uintptr(bh), 1)
-	pMoveWindow.Call(chatBtn, uintptr(W-m-bw), uintptr(H-m-bh), uintptr(bw), uintptr(bh), 1)
+	pad, eh := int(16*dpiK), int(20*dpiK) // 둥근 입력칸 안쪽 여백, 글줄 높이
+	pMoveWindow.Call(chatOut, uintptr(m+4), uintptr(m), uintptr(W-2*m-4), uintptr(H-3*m-bh), 1)
+	pMoveWindow.Call(chatIn, uintptr(m+pad), uintptr(H-m-bh+(bh-eh)/2), uintptr(W-2*m-pad-bw-8), uintptr(eh), 1)
+	pMoveWindow.Call(chatBtn, uintptr(W-m-bw-6), uintptr(H-m-bh+6), uintptr(bw), uintptr(bh-12), 1)
+	pInvalidateRect.Call(chatHwnd, 0, 1)
+}
+
+// 입력칸 뒤의 흰 캡슐 (테두리는 연한 베이지)
+func paintChat(hwnd uintptr) {
+	var ps PAINTSTRUCT
+	dc, _, _ := pBeginPaint.Call(hwnd, ptr(&ps))
+	var r RECT
+	pGetClientRect.Call(hwnd, ptr(&r))
+	m, bh := int32(14*dpiK), int32(40*dpiK)
+	pen, _, _ := pCreatePen.Call(0, 1, clrLine)
+	op, _, _ := pSelectObject.Call(dc, pen)
+	ob, _, _ := pSelectObject.Call(dc, chatField)
+	pRoundRect.Call(dc, uintptr(m), uintptr(r.Bottom-m-bh), uintptr(r.Right-m), uintptr(r.Bottom-m), uintptr(bh), uintptr(bh))
+	pSelectObject.Call(dc, op)
+	pSelectObject.Call(dc, ob)
+	pDeleteObject.Call(pen)
+	pEndPaint.Call(hwnd, ptr(&ps))
+}
+
+// 보내기 버튼: 테라코타 알약 + 흰 글씨 (보내는 중엔 옅게)
+func drawSend(d *DRAWITEMSTRUCT) {
+	c := uint32(clrAccent)
+	if chatBusy {
+		c = clrAccentDim
+	}
+	pFillRect.Call(d.Hdc, ptr(&d.Item), chatField)
+	br, _, _ := pCreateSolidBrush.Call(uintptr(c))
+	pen, _, _ := pCreatePen.Call(0, 1, uintptr(c))
+	ob, _, _ := pSelectObject.Call(d.Hdc, br)
+	op, _, _ := pSelectObject.Call(d.Hdc, pen)
+	h := d.Item.Bottom - d.Item.Top
+	pRoundRect.Call(d.Hdc, uintptr(d.Item.Left), uintptr(d.Item.Top), uintptr(d.Item.Right), uintptr(d.Item.Bottom), uintptr(h), uintptr(h))
+	pSelectObject.Call(d.Hdc, ob)
+	pSelectObject.Call(d.Hdc, op)
+	pDeleteObject.Call(br)
+	pDeleteObject.Call(pen)
+	pSetBkMode.Call(d.Hdc, 1)
+	pSetTextColor.Call(d.Hdc, 0xFFFFFF)
+	pSelectObject.Call(d.Hdc, uiFont)
+	t := u16(ui("send"))
+	pDrawTextW.Call(d.Hdc, ptr(t), ^uintptr(0), ptr(&d.Item), 0x25) // DT_CENTER|DT_VCENTER|DT_SINGLELINE
 }
 
 func appendChat(s string) {
@@ -448,8 +503,11 @@ func sendChat() {
 		return
 	}
 	pSetWindowTextW.Call(chatIn, ptr(u16("")))
-	appendChat(ui("you") + ": " + msg + "\n")
+	appendChat("› " + msg + "\r\n\r\n")
+	chatThink, _, _ = pGetWindowTextLengthW.Call(chatOut)
+	appendChat("● " + ui("chatThinking"))
 	chatBusy = true
+	pInvalidateRect.Call(chatBtn, 0, 1)
 	cont := chatStarted
 	go func() {
 		chatResults <- runClaude(msg, cont)
@@ -502,8 +560,12 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 		for {
 			select {
 			case s := <-chatResults:
-				appendChat("Claude: " + s + "\n\n")
+				n, _, _ := pGetWindowTextLengthW.Call(chatOut)
+				pSendMessageW.Call(chatOut, EM_SETSEL, chatThink, n)
+				pSendMessageW.Call(chatOut, EM_REPLACESEL, 0, ptr(u16("")))
+				appendChat("● " + s + "\n\n")
 				chatStarted, chatBusy = true, false
+				pInvalidateRect.Call(chatBtn, 0, 1)
 				continue
 			default:
 			}
@@ -513,10 +575,41 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case WM_CLOSE:
 		pShowWindow.Call(hwnd, SW_HIDE)
 		return 0
+	case WM_PAINT:
+		paintChat(hwnd)
+		return 0
+	case WM_DRAWITEM:
+		drawSend((*DRAWITEMSTRUCT)(unsafe.Pointer(lp)))
+		return 1
+	case WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC: // 입력칸은 흰 캡슐 위, 대화 기록은 아이보리 위
+		pSetTextColor.Call(wp, clrText)
+		if lp == chatIn {
+			pSetBkColor.Call(wp, clrField)
+			return chatField
+		}
+		pSetBkColor.Call(wp, clrBg)
+		return chatBg
 	}
 	r, _, _ := pDefWindowProcW.Call(hwnd, msg, wp, lp)
 	return r
 }
+
+// 대화창 색 (COLORREF 는 0x00BBGGRR). Claude 앱 같은 아이보리·테라코타.
+// shortcut: 라이트 톤만 있음, 윈도우 다크 모드 대응이 필요해지면 여기 두 벌로 나눔
+const (
+	clrBg             = 0xF5F9FA // #FAF9F5
+	clrField          = 0xFFFFFF
+	clrText           = 0x272A2B // #2B2A27
+	clrLine           = 0xD6E1E5 // #E5E1D6
+	clrAccent         = 0x5777D9 // #D97757
+	clrAccentDim      = 0xB8C9F0
+	WM_PAINT          = 0x000F
+	WM_DRAWITEM       = 0x002B
+	WM_CTLCOLOREDIT   = 0x0133
+	WM_CTLCOLORSTATIC = 0x0138
+	BS_OWNERDRAW      = 0x000B
+	EM_SETCUEBANNER   = 0x1501
+)
 
 // MARK: 설정 창
 var sizes = []float64{0.75, 1, 1.5, 2}
