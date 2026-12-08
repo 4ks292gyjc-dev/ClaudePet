@@ -498,6 +498,32 @@
    ],
    "firstRun": [
     "Hi! Right-click me for the guide ♥"
+   ],
+   "stepUp": [
+    "Hup!",
+    "One step up~",
+    "Upsy-daisy!"
+   ],
+   "stepDown": [
+    "Hop!",
+    "Gently~",
+    "Down we go"
+   ],
+   "slide": [
+    "Wheee~!",
+    "Slide time!",
+    "Zoom~"
+   ],
+   "teeter": [
+    "Whoa whoa—",
+    "Wobble…",
+    "Uh oh—"
+   ],
+   "stuck": [
+    "Huh?",
+    "That's not it…",
+    "No way through?",
+    "Hmm… somewhere else!"
    ]
   },
   "ui": {
@@ -562,7 +588,9 @@
    "convertFailed": "Couldn't convert that one.",
    "convertNone": "I can't convert this file type yet.",
    "needFfmpeg": "I need ffmpeg for this. Opened its page!",
-   "needOffice": "I need LibreOffice for this. Opened its page!"
+   "needOffice": "I need LibreOffice for this. Opened its page!",
+   "convertAsk": "Which one?",
+   "convertCancel": "Maybe next time!"
   },
   "guide": [
    {
@@ -639,7 +667,7 @@
     "title": "🔄 Convert files",
     "items": [
      {
-      "text": "Drop a file onto the pet and pick a format. The new file is saved next to the original and shown to you."
+      "text": "Drop a file onto the pet: it holds up a sign for each format it can make. Click a sign to convert, or click the pet to cancel. The new file is saved next to the original and shown to you."
      },
      {
       "text": "Images (jpg, png, heic and more) → jpg, png, heic, pdf. Built in.",
@@ -1203,6 +1231,32 @@
    ],
    "firstRun": [
     "안녕! 나를 오른쪽 클릭하면 가이드가 있어 ♥"
+   ],
+   "stepUp": [
+    "영차!",
+    "한 칸 위로~",
+    "폴짝!"
+   ],
+   "stepDown": [
+    "톡!",
+    "살짝~",
+    "내려간다"
+   ],
+   "slide": [
+    "슝~!",
+    "미끄럼!",
+    "우와아~"
+   ],
+   "teeter": [
+    "으아앗",
+    "휘청…",
+    "어어어—"
+   ],
+   "stuck": [
+    "어라?",
+    "이게 아닌데…",
+    "길이 없네?",
+    "음… 딴 데로!"
    ]
   },
   "ui": {
@@ -1267,7 +1321,9 @@
    "convertFailed": "변환에 실패했어요",
    "convertNone": "이 파일은 아직 못 바꿔요",
    "needFfmpeg": "ffmpeg가 필요해요. 설치 페이지를 열었어요!",
-   "needOffice": "LibreOffice가 필요해요. 설치 페이지를 열었어요!"
+   "needOffice": "LibreOffice가 필요해요. 설치 페이지를 열었어요!",
+   "convertAsk": "어떤 걸로 바꿀까?",
+   "convertCancel": "다음에 바꿔 줄게!"
   },
   "guide": [
    {
@@ -1344,7 +1400,7 @@
     "title": "🔄 파일 변환",
     "items": [
      {
-      "text": "파일을 펫 위에 끌어다 놓고 바꿀 형식을 고르세요. 새 파일은 원본 옆에 저장되고, 저장된 위치를 보여 줘요."
+      "text": "파일을 펫 위에 끌어다 놓으면 바꿀 수 있는 형식마다 팻말을 들어 보여요. 팻말을 누르면 변환하고, 펫을 누르면 그만둬요. 새 파일은 원본 옆에 저장되고, 저장된 위치를 보여 줘요."
      },
      {
       "text": "이미지 (jpg, png, heic 등) → jpg, png, heic, pdf. 따로 설치할 것 없어요.",
@@ -1820,6 +1876,32 @@
    ],
    "firstRun": [
     "やあ! 右クリックでガイドが見られるよ ♥"
+   ],
+   "stepUp": [
+    "よいしょ！",
+    "一段上へ〜",
+    "ぴょん！"
+   ],
+   "stepDown": [
+    "とん！",
+    "そっと〜",
+    "おりるよ"
+   ],
+   "slide": [
+    "しゅーっ！",
+    "すべり台！",
+    "わぁ〜"
+   ],
+   "teeter": [
+    "おっとっと",
+    "ぐらぐら…",
+    "わわわ—"
+   ],
+   "stuck": [
+    "あれ？",
+    "ちがうなぁ…",
+    "道がない？",
+    "うーん…別のとこ！"
    ]
   },
   "ui": {
@@ -1884,7 +1966,9 @@
    "convertFailed": "変換に失敗しました",
    "convertNone": "このファイルはまだ変換できないよ",
    "needFfmpeg": "ffmpegが必要だよ。ページを開いたよ！",
-   "needOffice": "LibreOfficeが必要だよ。ページを開いたよ！"
+   "needOffice": "LibreOfficeが必要だよ。ページを開いたよ！",
+   "convertAsk": "どれにする？",
+   "convertCancel": "またこんどね！"
   },
   "guide": [
    {
@@ -1961,7 +2045,7 @@
     "title": "🔄 ファイル変換",
     "items": [
      {
-      "text": "ファイルをペットの上にドロップして形式を選ぶと、元のファイルの隣に新しいファイルを保存して場所を見せます。"
+      "text": "ファイルをペットの上にドロップすると、変換できる形式ごとに看板を掲げます。看板をクリックすると変換、ペットをクリックするとやめます。元のファイルの隣に新しいファイルを保存して場所を見せます。"
      },
      {
       "text": "画像 (jpg, png, heic など) → jpg, png, heic, pdf。追加インストール不要。",

@@ -188,19 +188,39 @@ func (p *Pet) dropped(files []string) {
 		p.say(ui("convertNone"), 150)
 		return
 	}
-	m, _, _ := pCreatePopupMenu.Call()
-	for i, e := range ts {
-		pAppendMenuW.Call(m, MF_STRING, uintptr(i+1), ptr(u16(strings.ReplaceAll(ui("convertTo"), "%@", strings.ToUpper(e)))))
-	}
-	var pt POINT
-	pGetCursorPos.Call(ptr(&pt))
-	pSetForegroundWindow.Call(p.hwnd)
-	id, _, _ := pTrackPopupMenu.Call(m, TPM_RETURNCMD|TPM_RIGHTBUTTON, uintptr(pt.X), uintptr(pt.Y), 0, p.hwnd, 0)
-	pDestroyMenu.Call(m)
-	if id == 0 {
+	p.pick = &Pick{files: files, exts: ts, since: p.t, chosen: -1}
+	p.act = actPresent
+	p.actUntil = p.t + 60*20
+	p.walkTarget = nil
+	p.vx = 0
+	p.climb, p.hangSeg = nil, nil
+	p.say(ui("convertAsk"), 60*20)
+}
+
+func (p *Pet) choose(i int) {
+	pk := p.pick
+	if pk == nil || pk.endAt != 0 || i >= len(pk.exts) {
 		return
 	}
-	ext := ts[id-1]
+	pk.chosen, pk.endAt = i, p.t
+	p.act = actIdle
+	p.lookOverride = nil
+	p.squashUntil = p.t + 6
+	p.startConvert(pk.files, pk.exts[i])
+}
+
+func (p *Pet) cancelPick() {
+	pk := p.pick
+	if pk == nil || pk.endAt != 0 {
+		return
+	}
+	pk.endAt = p.t
+	p.act = actIdle
+	p.lookOverride = nil
+	p.say(ui("convertCancel"), 90)
+}
+
+func (p *Pet) startConvert(files []string, ext string) {
 	p.say(ui("converting"), 60*600)
 	go func() {
 		var outs []string

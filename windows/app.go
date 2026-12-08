@@ -69,6 +69,7 @@ var (
 	chatBtn     uintptr
 	chatStarted bool
 	chatBusy    bool
+	chatPlaced  bool
 	chatResults = make(chan string, 8)
 	setHwnd     uintptr
 	uiFont      uintptr
@@ -409,9 +410,13 @@ func (p *Pet) openChat() {
 		chatBtn = child("BUTTON", ui("send"), BS_DEFPUSHBUTTON|WS_TABSTOP, 0, 284, 256, 64, 26, chatHwnd, 1)
 		layoutChat()
 	}
-	x := clamp(p.x-float64(w)/2, 0, p.screenW-float64(w))
-	y := clamp(p.y-p.spriteH()-float64(h)-20, p.topLimit, p.floorY-float64(h))
-	pMoveWindow.Call(chatHwnd, uintptr(int(x)), uintptr(int(y)), uintptr(w), uintptr(h), 1)
+	// 처음 열 때만 펫 근처에 둠. 그 뒤엔 사용자가 옮긴 자리 유지 (펫을 누를 때마다 순간이동하던 문제)
+	if !chatPlaced {
+		x := clamp(p.x-float64(w)/2, 0, p.screenW-float64(w))
+		y := clamp(p.y-p.spriteH()-float64(h)-20, p.topLimit, p.floorY-float64(h))
+		pMoveWindow.Call(chatHwnd, uintptr(int(x)), uintptr(int(y)), uintptr(w), uintptr(h), 1)
+		chatPlaced = true
+	}
 	pShowWindow.Call(chatHwnd, SW_SHOW)
 	pSetForegroundWindow.Call(chatHwnd)
 	pSetFocus.Call(chatIn)

@@ -233,6 +233,7 @@ final class ChatPanel: NSPanel {
         title = ui("chatTitle")
         level = .floating
         isReleasedWhenClosed = false
+        hidesOnDeactivate = false   // 다른 앱을 눌러도 사라졌다 나타나지 않게
         let scroll = NSScrollView(frame: NSRect(x: 8, y: 40, width: 344, height: 252))
         scroll.autoresizingMask = [.width, .height]
         scroll.hasVerticalScroller = true
@@ -281,8 +282,13 @@ final class ChatPanel: NSPanel {
 
 // MARK: - 펫
 final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    enum Act { case idle, walk, sit, sleep, dance, nav, hang, look, stretch, peek, dizzy, flip, wave, eat, climb }
-    struct Climb { var wid: Int; var wallX: CGFloat; var side: CGFloat; var up: Bool; var target: Seg }
+    enum Act { case idle, walk, sit, sleep, dance, nav, hang, look, stretch, peek, dizzy, flip, wave, eat, climb, present, teeter, confused }
+    struct Climb { var wid: Int; var wallX: CGFloat; var side: CGFloat; var up: Bool; var target: Seg; var slide = false }
+    // 변환 팻말: 펫이 형식 팻말을 들어 보이고, 고른 건 위로 날아가고 나머진 떨어짐
+    struct Pick { var urls: [URL]; var exts: [String]; var since: Int; var chosen: Int?; var endAt: Int? }
+    var pick: Pick?, pickHover = -1, signRects: [NSRect] = [], swallowClick = false
+    var jumpFrom: (wid: Int, y: CGFloat, x: CGFloat)?, stuck = 0   // 같은 자리로 도로 떨어지는 점프 감지
+    var teeterLedge: Seg?
 
     let S = screenScale
     var W: CGFloat { 300 * S * max(1, settings.size) }
@@ -290,6 +296,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var window: NSWindow!
     let view = PetView()
     lazy var chat = ChatPanel()
+    var chatPlaced = false   // 한 번 자리 잡으면 사용자가 옮긴 자리 유지
     let updater = Updater()
     var settingsWindow: SettingsWindow?
     var statusItem: NSStatusItem?
@@ -360,6 +367,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func talk(_ key: String, _ ticks: Int = 90, _ arg: String? = nil) {
         // 말 빈도 설정: 끄기 / 조용히(40%) / 보통 / 수다쟁이
         if settings.talk == 0 || (settings.talk == 1 && !chance(0.4)) { return }
+        if let p = pick, p.endAt == nil { return }   // 팻말 들고 묻는 중엔 다른 대사로 덮지 않음
         say(line(key, arg), ticks)
     }
     func chance(_ p: Double) -> Bool { Double.random(in: 0..<1) < p }
@@ -541,6 +549,12 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lastMouseMoveTick = t; lastInputTick = t
             if act == .sleep { wake() }
         }
+        if let p = pick {
+            let v = CGPoint(x: m.x - (x - W / 2), y: y - m.y)   // 펫 창 안 좌표
+            pickHover = p.endAt == nil ? (signRects.firstIndex { $0.insetBy(dx: -3, dy: -3).contains(v) } ?? -1) : -1
+            if let e = p.endAt, t - e > 24 { pick = nil; pickHover = -1 }
+            else if p.endAt == nil, t - p.since > 60 * 20 { cancelPick() }
+        }
         if t % 4 == 0 { refreshWorld() } else { followAttachedWindow() }
         if t % 30 == 0 { updateMood() }
         updateFood()
@@ -565,7 +579,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastMouse = m
 
         let spriteRect = CGRect(x: x - spriteHalfW - 4, y: y - spriteH - 4, width: spriteHalfW * 2 + 8, height: spriteH + 8)
-        window.ignoresMouseEvents = !(dragging || spriteRect.contains(m))
+        window.ignoresMouseEvents = !(dragging || spriteRect.contains(m) || pickHover >= 0)
         place()
         view.needsDisplay = true
     }
@@ -665,15 +679,23 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func land(on s: Seg) {
         let impact = vy
+        if let f = jumpFrom {
+            stuck = f.wid == s.wid && abs(f.y - s.y) < 1 && abs(x - f.x) < 14 * S ? stuck + 1 : 0
+            jumpFrom = nil
+        }
         ground = s; y = s.y; rot = 0
         vx = 0; vy = 0
+        if stuck >= 2 {
+            // 가려진 곳으로 뛰려다 같은 창에 도로 내려앉기를 반복 → 고개 갸웃하고 다른 길로
+            stuck = 0; goalSeg = nil; act = .confused; actUntil = t + 75; talk("stuck", 80); return
+        }
         if impact > 1700 * S || act == .dizzy {
             squashUntil = t + 14; act = .dizzy; actUntil = t + 120; talk("dizzy", 120); return
         }
         if impact > 1100 * S { squashUntil = t + 12; talk("landHard", 60) }
         else if impact > 450 * S { squashUntil = t + 7 }
         if act == .flip { talk("flipLand", 60); act = .idle; actUntil = t + 60; return }
-        if act != .nav && act != .dance && act != .eat { act = .idle; actUntil = t + idleSecs(0.2, 0.9) }
+        if act != .nav && act != .dance && act != .eat && act != .present { act = .idle; actUntil = t + idleSecs(0.2, 0.9) }
     }
 
     func hop(_ hvx: CGFloat, _ h: CGFloat) {
@@ -681,9 +703,10 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ground = nil; vx = hvx; vy = hopV(h)
     }
 
-    // 목표 지점에 정확히 떨어지는 포물선 점프
-    func jump(toX tx: CGFloat, y ty: CGFloat) {
-        let apex = max(y - ty, 0) + 50 * S
+    // 목표 지점에 정확히 떨어지는 포물선 점프. lift: 목표보다 더 뛰어오르는 높이(pt)
+    func jump(toX tx: CGFloat, y ty: CGFloat, lift: CGFloat = 50) {
+        if let gr = ground { jumpFrom = (gr.wid, gr.y, x) }
+        let apex = max(y - ty, 0) + lift * S
         let vy0 = -sqrt(2 * g * apex)
         let time = (-vy0 + sqrt(vy0 * vy0 - 2 * g * (y - ty))) / g
         ground = nil
@@ -691,6 +714,35 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         vx = max(-1500 * S, min(1500 * S, (tx - x) / time))
         dir = vx >= 0 ? 1 : -1
         squashUntil = t + 4
+    }
+
+    // 아래쪽 목표로 뛰었는데 지금 발판 높이를 다시 지날 때 아직 지금 발판 위라면 도로 내려앉음
+    // (목표가 지금 창에 가려진 바로 아래일 때) → 그럴 땐 끝까지 걸어가서 내려가야 함
+    func fallsBack(toX tx: CGFloat, y ty: CGFloat, on gr: Seg, lift: CGFloat = 50) -> Bool {
+        guard ty > gr.y + 1 else { return false }
+        let up = sqrt(2 * g * lift * S)
+        let time = (up + sqrt(up * up + 2 * g * (ty - y))) / g
+        let xc = x + max(-1500 * S, min(1500 * S, (tx - x) / time)) * (2 * up / g)
+        return xc >= gr.x0 - 1 && xc <= gr.x1 + 1
+    }
+
+    // 끝 바로 앞에 붙은 살짝 높거나 낮은 발판 (애매하게 겹친 창의 턱)
+    func ledgeAhead(_ gr: Seg, dir: CGFloat) -> Seg? {
+        let px = (dir > 0 ? gr.x1 : gr.x0) + dir * spriteHalfW
+        return allSegs.filter { s in
+            let dy = abs(s.y - gr.y)
+            return dy > 1 && dy < 45 * S && px >= s.x0 - 2 && px <= s.x1 + 2
+        }.min(by: { $0.y < $1.y })
+    }
+
+    // 턱 오르내리기: 낮은 톡 점프
+    func stepOnto(_ s: Seg, dir: CGFloat, from gr: Seg) {
+        let edge = dir > 0 ? gr.x1 : gr.x0
+        x = edge - dir * 2
+        let tx = min(max(edge + dir * spriteHalfW * 1.5, s.x0 + spriteHalfW * 0.6), s.x1 - spriteHalfW * 0.6)
+        if chance(0.5) { talk(s.y < gr.y ? "stepUp" : "stepDown", 40) }
+        jump(toX: tx, y: s.y, lift: s.y < gr.y ? 12 : 8)
+        act = .idle; actUntil = t + 20
     }
 
     // MARK: 매달리기
@@ -729,7 +781,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func climbTick() {
         guard let c = climb else { act = .idle; startFall(); return }
         x = c.wallX - c.side * 4 * U
-        let v = (c.up ? 110 : 140) * S * dt
+        let v = (c.up ? 110 : (c.slide ? 430 : 140)) * S * dt
         if c.up {
             y -= v
             if y <= c.target.y {
@@ -748,7 +800,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         // 가끔 손을 놓침
-        if chance(0.0008) { startFall(); talk("drop", 50) }
+        if !c.slide, chance(0.0008) { startFall(); talk("drop", 50) }
     }
 
     // 걸어가다 막힌 곳이 앞쪽 창의 옆면이면 그 창의 윗변 발판
@@ -800,6 +852,20 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if act == .dizzy { talk("recover", 70) }
                 act = .idle; actUntil = t + secs(0.3, 1)
             }
+        case .present:
+            lookOverride = (0, -1)   // 들고 있는 팻말을 올려다봄
+            if pick == nil || pick?.endAt != nil { lookOverride = nil; act = .idle; actUntil = t + 30 }
+        case .teeter:
+            // 턱 끝에서 휘청휘청 → 톡 내려감
+            rot = CGFloat(sin(Double(t) / 3)) * 10 * dir
+            if t > actUntil {
+                rot = 0
+                if let s = teeterLedge { stepOnto(s, dir: dir, from: gr) } else { act = .idle }
+                teeterLedge = nil
+            }
+        case .confused:
+            lookOverride = (Int(sin(Double(t) / 10) * 1.6), -1)
+            if t > actUntil { lookOverride = nil; startWalk(gr, run: false, toEdge: true) }
         case .hang, .flip, .climb:
             break
         }
@@ -901,12 +967,13 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // 바닥에서는 높은 창까지 큰 점프 허용
             guard dy > -600 * S, dy < (gr.wid == 0 ? 820 : 450) * S else { return false }
             let tx = min(max(x, s.x0 + 20), s.x1 - 20)
-            return abs(tx - x) < 520 * S && abs(tx - x) + abs(dy) > 30
+            return abs(tx - x) < 520 * S && abs(tx - x) + abs(dy) > 30 && !fallsBack(toX: tx, y: s.y, on: gr)
         }
         // 다른 창 위를 우선
         let pool = cands.filter { $0.wid > 0 }.isEmpty || chance(0.2) ? cands : cands.filter { $0.wid > 0 }
         guard let s = pool.randomElement() else { return false }
-        let tx = min(max(x + CGFloat.random(in: -120...120) * S, s.x0 + 20), s.x1 - 20)
+        var tx = min(max(x + CGFloat.random(in: -120...120) * S, s.x0 + 20), s.x1 - 20)
+        if fallsBack(toX: tx, y: s.y, on: gr) { tx = min(max(x, s.x0 + 20), s.x1 - 20) }
         talk(abs(tx - x) > 200 * S ? "leap" : "jump", 40)
         jump(toX: tx, y: s.y)
         act = .idle; actUntil = t + 60
@@ -922,17 +989,26 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let gap = (near - edge) * dir
             let dy = gr.y - s.y
             return gap > -spriteHalfW && gap < 520 * S && dy > -650 * S && dy < 360 * S
-        }
-        guard let s = cands.randomElement() else { return nil }
-        let near = dir > 0 ? s.x0 : s.x1
-        let into = CGFloat.random(in: spriteHalfW...max(spriteHalfW + 1, min(220 * S, s.x1 - s.x0 - spriteHalfW)))
-        return (s, near + dir * into)
+        }.map { s -> (Seg, CGFloat) in
+            let near = dir > 0 ? s.x0 : s.x1
+            let into = CGFloat.random(in: spriteHalfW...max(spriteHalfW + 1, min(220 * S, s.x1 - s.x0 - spriteHalfW)))
+            return (s, near + dir * into)
+        }.filter { !fallsBack(toX: $0.1, y: $0.0.y, on: gr) }
+        return cands.randomElement()
     }
 
     // 한 걸음. 발판 끝에서: 앞쪽 창 옆면이면 타고 오르고, 아니면 돌아서기/떨어지기/매달리기/타고 내려가기
     func step(_ gr: Seg, allowDrop: Bool, mustClimb: Bool = false, edgeWalk: Bool = false) {
         let nx = x + dir * speed * dt
         guard nx < gr.x0 + 10 || nx > gr.x1 - 10 else { x = nx; return }
+        // 바로 앞이 살짝 높거나 낮은 턱이면 (겹친 창) 벽타기·큰 점프 대신 톡 오르내리기, 가끔 휘청
+        if let s = ledgeAhead(gr, dir: dir), mustClimb || allowDrop || s.y < gr.y || chance(0.6) {
+            if s.y > gr.y, chance(0.35) {
+                x = dir > 0 ? gr.x1 - 2 : gr.x0 + 2
+                act = .teeter; actUntil = t + 50; teeterLedge = s; talk("teeter", 50)
+            } else { stepOnto(s, dir: dir, from: gr) }
+            return
+        }
         if let (f, top) = wallBlocking(gr, dir: dir), mustClimb || chance(0.6) {
             x = dir > 0 ? gr.x1 - 2 : gr.x0 + 2
             startClimb(wid: f.wid, wallX: dir > 0 ? f.r.minX : f.r.maxX, side: dir, up: true, target: top)
@@ -948,9 +1024,11 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if allowDrop && gr.wid != 0 {
             let r = Double.random(in: 0..<1)
-            if gr.wid > 0, r < 0.25 { startHang(gr, side: dir); return }
-            if gr.wid > 0, r < 0.5, let below = belowEdge(gr, dir: dir) {
+            if gr.wid > 0, r < 0.22 { startHang(gr, side: dir); return }
+            if gr.wid > 0, r < 0.62, let below = belowEdge(gr, dir: dir) {
+                // 옆면 타고 내려가기, 또는 엉덩이로 슝 미끄럼
                 startClimb(wid: gr.wid, wallX: dir > 0 ? gr.x1 : gr.x0, side: -dir, up: false, target: below)
+                if r >= 0.42 { climb?.slide = true; talk("slide", 50) }
                 return
             }
             x = dir > 0 ? gr.x1 + 4 : gr.x0 - 4
@@ -1011,12 +1089,14 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             // 같은 높이거나 아래쪽 다른 창: 닿으면 바로 뛰어감
             let jx = min(max(x, gs.x0 + spriteHalfW), gs.x1 - spriteHalfW)
-            if abs(jx - x) < 520 * S, gs.y - gr.y < 700 * S {
-                jump(toX: min(max(tx, jx - 200 * S), jx + 200 * S), y: gs.y)
+            let jt = min(max(tx, jx - 200 * S), jx + 200 * S)
+            if abs(jx - x) < 520 * S, gs.y - gr.y < 700 * S, !fallsBack(toX: jt, y: gs.y, on: gr) {
+                jump(toX: jt, y: gs.y)
                 if chance(0.5) { talk("leap", 40) }
                 return
             }
-            dir = tx > x ? 1 : -1
+            // 목표가 지금 창 밑에 가려져 있으면 목표 쪽 가까운 끝으로 걸어가서 내려감
+            if tx > gr.x0, tx < gr.x1 { dir = tx - gr.x0 < gr.x1 - tx ? -1 : 1 } else { dir = tx > x ? 1 : -1 }
             step(gr, allowDrop: true, mustClimb: true)
         }
     }
@@ -1247,10 +1327,18 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: 마우스 (잡기/던지기/클릭/메뉴)
-    func mouseDown() { pressPoint = cg(NSEvent.mouseLocation) }
+    func mouseDown() {
+        pressPoint = cg(NSEvent.mouseLocation)
+        // 팻말을 들고 있을 때: 팻말을 누르면 그 형식으로, 몸을 누르면 그만두기
+        if let p = pick, p.endAt == nil {
+            swallowClick = true
+            if pickHover >= 0 { choose(pickHover) } else { cancelPick() }
+        }
+    }
 
     func mouseDragged() {
         let m = cg(NSEvent.mouseLocation)
+        if swallowClick { return }
         if !dragging, hypot(m.x - pressPoint.x, m.y - pressPoint.y) > 3 {
             dragging = true; ground = nil; act = .idle; hangSeg = nil; climb = nil; rot = 0
             grabOffset = CGPoint(x: m.x - x, y: m.y - y)
@@ -1261,6 +1349,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func mouseUp(_ e: NSEvent) {
+        if swallowClick { swallowClick = false; return }
         if dragging {
             dragging = false
             bubbleUntil = 0  // 잡혀 있을 때 대사 지우기
@@ -1297,18 +1386,26 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let first = urls.first else { return }
         let ts = Converter.targets(first.pathExtension)
         if ts.isEmpty { say(ui("convertNone"), 150); return }
-        let m = NSMenu()
-        for e in ts {
-            let i = NSMenuItem(title: ui("convertTo").replacingOccurrences(of: "%@", with: e.uppercased()), action: #selector(convertPicked(_:)), keyEquivalent: "")
-            i.target = self; i.representedObject = (urls, e)
-            m.addItem(i)
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        pick = Pick(urls: urls, exts: ts, since: t, chosen: nil, endAt: nil)
+        act = .present; actUntil = t + 60 * 20; walkTarget = nil; vx = 0; climb = nil; hangSeg = nil
+        say(ui("convertAsk"), 60 * 20)
     }
 
-    @objc func convertPicked(_ item: NSMenuItem) {
-        guard let (urls, ext) = item.representedObject as? ([URL], String) else { return }
+    func choose(_ i: Int) {
+        guard var p = pick, p.endAt == nil, i < p.exts.count else { return }
+        p.chosen = i; p.endAt = t; pick = p
+        act = .idle; lookOverride = nil; squashUntil = t + 6
+        startConvert(p.urls, p.exts[i])
+    }
+
+    func cancelPick() {
+        guard var p = pick, p.endAt == nil else { return }
+        p.endAt = t; pick = p
+        act = .idle; lookOverride = nil
+        say(ui("convertCancel"), 90)
+    }
+
+    func startConvert(_ urls: [URL], _ ext: String) {
         let files = urls.filter { Converter.targets($0.pathExtension).contains(ext) }
         var left = files.count, outs: [URL] = [], err: String?
         say(ui("converting"), 60 * 600)
@@ -1336,12 +1433,17 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func menuQuit() { NSApp.terminate(nil) }
 
     func openChat() {
-        let vis = NSScreen.screens[0].visibleFrame
-        var px = x - 180, py = mainH - y + 320
-        px = min(max(px, vis.minX), vis.maxX - 360); py = min(max(py, vis.minY + 300), vis.maxY)
-        chat.setFrameTopLeftPoint(NSPoint(x: px, y: py))
+        // 이미 열려 있으면 옮기지 않음 (펫을 누를 때마다 창이 펫 따라 순간이동하던 문제). 처음 열 때만 펫 근처
+        if !chat.isVisible && !chatPlaced {
+            let vis = NSScreen.screens[0].visibleFrame
+            var px = x - 180, py = mainH - y + 320
+            px = min(max(px, vis.minX), vis.maxX - chat.frame.width); py = min(max(py, vis.minY + chat.frame.height), vis.maxY)
+            chat.setFrameTopLeftPoint(NSPoint(x: px, y: py))
+            chatPlaced = true
+        }
         chat.title = ui("chatTitle")
         chat.makeKeyAndOrderFront(nil)
+        chat.makeFirstResponder(chat.input)
         NSApp.activate(ignoringOtherApps: true)
         talk("chat", 60)
     }
@@ -1350,7 +1452,8 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func render(in v: NSView) {
         let cx = v.bounds.width / 2
         let left = cx - 6 * U
-        let sitting = act == .sit || act == .sleep || act == .eat
+        let sliding = act == .climb && climb?.slide == true
+        let sitting = act == .sit || act == .sleep || act == .eat || sliding
         var legH: CGFloat = sitting ? 0 : ((dragging || act == .hang) ? 2 * U : U)
         var rowH = U
         var widen: CGFloat = 0
@@ -1359,7 +1462,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if act == .eat { rowH = U * (t % 16 < 8 ? 1 : 0.85) }   // 냠냠 씹기
         let bodyBottom = legH
         let top = bodyBottom + 6 * rowH
-        let angle = act == .climb ? (climb?.side ?? 1) * 90 : rot
+        let angle = act == .climb && !sliding ? (climb?.side ?? 1) * 90 : rot
 
         NSGraphicsContext.saveGraphicsState()
         if angle != 0 {
@@ -1374,7 +1477,9 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for (c, ch) in row.enumerated() where ch == "#" {
                 var ry = CGFloat(5 - r)
                 let isArm = c == 0 || c == 1 || c == 10 || c == 11
-                if isArm, act == .hang { ry += 2.5 }
+                if isArm, act == .hang || act == .present { ry += 2.5 }
+                if isArm, act == .teeter { ry += (t / 4) % 2 == 0 ? 2.2 : 0.8 }   // 팔 허우적
+                if isArm, sliding { ry += 1.5 }
                 if isArm, act == .wave, (c >= 10) == (eyeDX >= 0) { ry += t % 20 < 10 ? 2 : 1.5 }
                 if isArm, act == .climb, (c >= 10) == ((t / 10) % 2 == 0) { ry += 0.6 }   // 번갈아 짚으며 오르기
                 let ox = (CGFloat(c) - 5.5) * widen / 6
@@ -1409,18 +1514,69 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "z".draw(at: NSPoint(x: cx + 6 * U, y: top - 6 + rise), withAttributes: attrs)
             "Z".draw(at: NSPoint(x: cx + 6 * U + 9, y: top + 6 + rise), withAttributes: attrs)
         }
+        if sliding {
+            // 미끄럼 속도선
+            NSColor.white.withAlphaComponent(0.7).setFill()
+            for k in 0..<3 { NSRect(x: left + CGFloat(2 + k * 3) * U, y: top + U * CGFloat(1 + (t + k * 3) % 6), width: U * 0.4, height: U * 1.6).fill() }
+        }
+        if act == .confused {
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 15 * S), .foregroundColor: NSColor.white]
+            "?".draw(at: NSPoint(x: cx + 5 * U, y: top + 2 + CGFloat(sin(Double(t) / 6)) * 2), withAttributes: attrs)
+        }
+        drawSigns(cx: cx, top: top)
         var text: String? = t < bubbleUntil ? bubble : nil
         if text == nil { text = mood == .working ? line("thinkingIdle") : (mood == .waiting ? line("waitingIdle") : nil) }
         if let text {
             NSGraphicsContext.current?.shouldAntialias = true
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12 * S, weight: .semibold), .foregroundColor: NSColor.black]
             let size = text.size(withAttributes: attrs)
-            let r = NSRect(x: cx - size.width / 2 - 8, y: top + 8, width: size.width + 16, height: size.height + 6)
+            let lift: CGFloat = pick != nil ? 44 * S : 0   // 팻말 위로
+            let r = NSRect(x: cx - size.width / 2 - 8, y: top + 8 + lift, width: size.width + 16, height: size.height + 6)
             NSColor.white.setFill()
             NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
             let tail = NSBezierPath()
             tail.move(to: NSPoint(x: cx - 4, y: r.minY)); tail.line(to: NSPoint(x: cx + 4, y: r.minY)); tail.line(to: NSPoint(x: cx, y: r.minY - 5)); tail.close(); tail.fill()
             text.draw(at: NSPoint(x: r.minX + 8, y: r.minY + 3), withAttributes: attrs)
+        }
+    }
+}
+
+extension Pet {
+    // 형식 팻말: 하나씩 통통 튀어나와 흔들리고, 마우스를 올리면 들썩, 고르면 위로 날아감
+    func drawSigns(cx: CGFloat, top: CGFloat) {
+        signRects = []
+        guard let p = pick else { return }
+        NSGraphicsContext.current?.shouldAntialias = true
+        let n = CGFloat(p.exts.count), gap = 46 * S, w = 40 * S, h = 22 * S
+        for (i, e) in p.exts.enumerated() {
+            let fi = CGFloat(i)
+            let a = min(1, max(0, CGFloat(t - p.since - i * 5) / 12)), b = a - 1
+            let k = a <= 0 ? 0 : 1 + 2.70158 * b * b * b + 1.70158 * b * b   // easeOutBack
+            var sx = cx + (fi - (n - 1) / 2) * gap * k
+            var sy = top + 4 * S + 12 * S * k + CGFloat(sin(Double(t + i * 13) / 11)) * 1.5 * S
+            var alpha: CGFloat = 1
+            if let end = p.endAt {
+                let f = min(1, CGFloat(t - end) / 24)
+                if p.chosen == i { sy += 46 * S * f; sx += (cx - sx) * f } else { sy -= 60 * S * f * f }
+                alpha = 1 - f
+            }
+            let hover = pickHover == i
+            if hover { sy += 4 * S }
+            guard k > 0.05 else { continue }
+            let r = NSRect(x: sx - w * k / 2, y: sy, width: w * k, height: h * k)
+            // 막대: 팻말 밑에서 펫 손으로
+            let stick = NSBezierPath()
+            stick.move(to: NSPoint(x: sx, y: sy)); stick.line(to: NSPoint(x: cx + (fi - (n - 1) / 2) * 3 * U, y: top - 3 * U))
+            stick.lineWidth = 2 * S
+            NSColor(calibratedRed: 0.55, green: 0.36, blue: 0.2, alpha: alpha).setStroke(); stick.stroke()
+            let board = NSBezierPath(roundedRect: r, xRadius: 3 * S, yRadius: 3 * S)
+            (hover ? NSColor(calibratedRed: 1, green: 0.85, blue: 0.6, alpha: alpha) : NSColor.white.withAlphaComponent(alpha)).setFill(); board.fill()
+            board.lineWidth = 1.5 * S
+            NSColor(calibratedRed: 0.35, green: 0.22, blue: 0.12, alpha: alpha).setStroke(); board.stroke()
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11 * S * max(k, 0.3), weight: .heavy), .foregroundColor: NSColor.black.withAlphaComponent(alpha)]
+            let label = e.uppercased(), ls = label.size(withAttributes: attrs)
+            label.draw(at: NSPoint(x: r.midX - ls.width / 2, y: r.midY - ls.height / 2), withAttributes: attrs)
+            if p.endAt == nil { signRects.append(r) }
         }
     }
 }

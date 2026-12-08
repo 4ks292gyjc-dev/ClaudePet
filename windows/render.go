@@ -5,7 +5,10 @@ package main
 // 펫 그리기: 도트를 직접 DIB 에 칠하고, 말풍선 글자만 GDI 로 씀.
 // 화면 좌표처럼 y 는 아래로 증가하고 발바닥이 창 맨 아래(H)에 옴.
 
-import "math"
+import (
+	"math"
+	"strings"
+)
 
 var bodyRows = []string{
 	"..########..",
@@ -29,7 +32,8 @@ func (p *Pet) render() {
 	cx := float64(p.W) / 2
 	base := float64(p.H)
 	left := cx - 6*U
-	sitting := p.act == actSit || p.act == actSleep || p.act == actEat
+	sliding := p.act == actClimb && p.climb != nil && p.climb.Slide
+	sitting := p.act == actSit || p.act == actSleep || p.act == actEat || sliding
 	legH := U
 	if sitting {
 		legH = 0
@@ -50,7 +54,7 @@ func (p *Pet) render() {
 	top := bodyBottom - 6*rowH
 
 	angle := p.rot
-	if p.act == actClimb && p.climb != nil {
+	if p.act == actClimb && p.climb != nil && !sliding {
 		angle = -p.climb.Side * 90 // 발이 벽을 향하게
 	}
 	rad := angle * math.Pi / 180
@@ -77,8 +81,18 @@ func (p *Pet) render() {
 			}
 			y := bodyBottom - float64(6-r)*rowH
 			isArm := c <= 1 || c >= 10
-			if isArm && p.act == actHang {
+			if isArm && (p.act == actHang || p.act == actPresent) {
 				y -= 2.5 * rowH
+			}
+			if isArm && p.act == actTeeter { // 팔 허우적
+				if (p.t/4)%2 == 0 {
+					y -= 2.2 * rowH
+				} else {
+					y -= 0.8 * rowH
+				}
+			}
+			if isArm && sliding {
+				y -= 1.5 * rowH
 			}
 			if isArm && p.act == actWave && (c >= 10) == (p.eyeDX >= 0) {
 				if p.t%20 < 10 {
@@ -129,6 +143,24 @@ func (p *Pet) render() {
 		drawZ(s, cx+6*U+5*z, top-9*z-rise, z*1.3)
 	}
 
+	if sliding { // 미끄럼 속도선
+		for k := 0; k < 3; k++ {
+			s.fill(left+float64(2+k*3)*U, top-U*float64(1+(p.t+k*3)%6)-U*1.6, U*0.4, U*1.6, 0xB3FFFFFF)
+		}
+	}
+	if p.act == actConfused { // 머리 위 물음표 (픽셀)
+		q := []string{"###", "..#", ".##", "...", ".#."}
+		z := math.Max(2, U*0.6)
+		qy := top - 6*z + math.Sin(float64(p.t)/6)*2
+		for r, row := range q {
+			for c, ch := range row {
+				if ch == '#' {
+					s.fill(cx+5*U+float64(c)*z, qy+float64(r)*z, z, z, white)
+				}
+			}
+		}
+	}
+	p.drawSigns(cx, top)
 	text := ""
 	if p.t < p.bubbleUntil {
 		text = p.bubble
@@ -138,7 +170,86 @@ func (p *Pet) render() {
 		text = line("waitingIdle", "")
 	}
 	if text != "" {
-		p.drawBubble(text, cx, top)
+		bt := top
+		if p.pick != nil {
+			bt -= 44 * p.S // 팻말 위로
+		}
+		p.drawBubble(text, cx, bt)
+	}
+}
+
+// 형식 팻말: 하나씩 통통 튀어나와 흔들리고, 마우스를 올리면 들썩, 고르면 위로 날아감
+func (p *Pet) drawSigns(cx, top float64) {
+	p.signRects = p.signRects[:0]
+	pk := p.pick
+	if pk == nil {
+		return
+	}
+	s := p.surf
+	p.ensureFont()
+	pSelectObject.Call(s.dc, p.font)
+	n := float64(len(pk.exts))
+	gap, w, h := 46*p.S, 40*p.S, 22*p.S
+	for i, e := range pk.exts {
+		fi := float64(i)
+		a := clamp(float64(p.t-pk.since-i*5)/12, 0, 1)
+		b := a - 1
+		k := 0.0
+		if a > 0 {
+			k = 1 + 2.70158*b*b*b + 1.70158*b*b // easeOutBack
+		}
+		sx := cx + (fi-(n-1)/2)*gap*k
+		sy := top - 4*p.S - 12*p.S*k - math.Sin(float64(p.t+i*13)/11)*1.5*p.S // 팻말 아래쪽 y
+		if pk.endAt != 0 {
+			f := math.Min(1, float64(p.t-pk.endAt)/24)
+			if pk.chosen == i {
+				sy -= 46 * p.S * f
+				sx += (cx - sx) * f
+			} else {
+				sy += 60 * p.S * f * f
+			}
+			if f >= 1 {
+				continue
+			}
+		}
+		hover := p.pickHover == i
+		if hover {
+			sy -= 4 * p.S
+		}
+		if k < 0.05 {
+			continue
+		}
+		rw, rh := w*k, h*k
+		rx, ry := sx-rw/2, sy-rh
+		// 막대: 팻말 밑에서 펫 손으로
+		hx, hy := cx+(fi-(n-1)/2)*3*p.U, top+3*p.U
+		for st := 0.0; st <= 1; st += 0.04 {
+			s.fill(sx+(hx-sx)*st-p.S, sy+(hy-sy)*st, 2*p.S, 2*p.S, 0xFF8C5C33)
+		}
+		fill := uint32(white)
+		if hover {
+			fill = 0xFFFFD99A
+		}
+		bd := math.Max(1, 1.5*p.S)
+		s.fill(rx, ry, rw, rh, 0xFF59381F)
+		s.fill(rx+bd, ry+bd, rw-2*bd, rh-2*bd, fill)
+		label := strings.ToUpper(e)
+		tw, th := textSize(s.dc, label)
+		pSetBkMode.Call(s.dc, 1)
+		pSetTextColor.Call(s.dc, 0)
+		textOut(s.dc, int(rx+rw/2)-tw/2, int(ry+rh/2)-th/2, label)
+		pGdiFlush.Call()
+		// GDI 는 알파를 0 으로 쓰므로 팻말 안쪽을 다시 불투명하게
+		for y := int(ry); y < int(ry+rh) && y < s.h; y++ {
+			for x := int(rx); x < int(rx+rw) && x < s.w; x++ {
+				if x >= 0 && y >= 0 {
+					s.bits[y*s.w+x] |= 0xFF000000
+				}
+			}
+		}
+		if pk.endAt == 0 {
+			p.signRects = append(p.signRects, [4]float64{rx, ry, rw, rh})
+		}
 	}
 }
 

@@ -44,6 +44,9 @@ const (
 	actWave
 	actEat
 	actClimb
+	actPresent  // 변환 팻말 들어 보이기
+	actTeeter   // 턱 끝에서 휘청
+	actConfused // 길이 막혀 갸웃
 )
 
 type Mood int
@@ -60,6 +63,21 @@ type Climb struct {
 	WallX, Side float64
 	Up          bool
 	Target      Seg
+	Slide       bool // 엉덩이로 슝 미끄럼 (빠르게 내려감)
+}
+
+// 변환 팻말: 펫이 형식 팻말을 들어 보이고, 고른 건 위로 날아가고 나머진 떨어짐
+type Pick struct {
+	files  []string
+	exts   []string
+	since  int
+	chosen int // -1: 아직 / 취소
+	endAt  int // 0: 고르는 중
+}
+
+type jumpRec struct {
+	wid  int64
+	y, x float64
 }
 
 type Food struct {
@@ -111,6 +129,13 @@ type Pet struct {
 	t                  int
 	bubble             string
 	bubbleUntil        int
+	pick               *Pick
+	pickHover          int
+	signRects          [][4]float64 // 펫 창 안 x, y, w, h
+	swallowClick       bool
+	jumpFrom           *jumpRec // 같은 자리로 도로 떨어지는 점프 감지
+	stuck              int
+	teeterLedge        *Seg
 	squashUntil        int
 	eyeDX, eyeDY       int
 	lookOverride       *[2]int
@@ -163,6 +188,9 @@ func (p *Pet) say(s string, ticks int) { p.bubble = s; p.bubbleUntil = p.t + tic
 func (p *Pet) talk(key string, ticks int, arg ...string) {
 	if settings.Talk == 0 || (settings.Talk == 1 && !chance(0.4)) {
 		return
+	}
+	if p.pick != nil && p.pick.endAt == 0 {
+		return // 팻말 들고 묻는 중엔 다른 대사로 덮지 않음
 	}
 	a := ""
 	if len(arg) > 0 {
@@ -477,6 +505,22 @@ func (p *Pet) tick() {
 		p.lookOverride = nil
 		p.lookOverrideUntil = 0
 	}
+	if pk := p.pick; pk != nil {
+		wx, wy := mx-(p.x-float64(p.W)/2), my-(p.y-float64(p.H))
+		p.pickHover = -1
+		if pk.endAt == 0 {
+			for i, r := range p.signRects {
+				if wx >= r[0]-3 && wx <= r[0]+r[2]+3 && wy >= r[1]-3 && wy <= r[1]+r[3]+3 {
+					p.pickHover = i
+				}
+			}
+			if p.t-pk.since > 60*20 {
+				p.cancelPick()
+			}
+		} else if p.t-pk.endAt > 24 {
+			p.pick = nil
+		}
+	}
 	if p.t%4 == 0 {
 		p.refreshWorld()
 	} else {
@@ -587,9 +631,26 @@ func (p *Pet) fall() {
 
 func (p *Pet) land(s Seg) {
 	impact := p.vy
+	if f := p.jumpFrom; f != nil {
+		if f.wid == s.Wid && math.Abs(f.y-s.Y) < 1 && math.Abs(p.x-f.x) < 14*p.S {
+			p.stuck++
+		} else {
+			p.stuck = 0
+		}
+		p.jumpFrom = nil
+	}
 	p.ground = &s
 	p.y = s.Y
 	p.rot, p.vx, p.vy = 0, 0, 0
+	if p.stuck >= 2 {
+		// 가려진 곳으로 뛰려다 같은 창에 도로 내려앉기를 반복 → 고개 갸웃하고 다른 길로
+		p.stuck = 0
+		p.goalSeg = nil
+		p.act = actConfused
+		p.actUntil = p.t + 75
+		p.talk("stuck", 80)
+		return
+	}
 	if impact > 1700*p.S || p.act == actDizzy {
 		p.squashUntil = p.t + 14
 		p.act = actDizzy
@@ -609,7 +670,7 @@ func (p *Pet) land(s Seg) {
 		p.actUntil = p.t + 60
 		return
 	}
-	if p.act != actNav && p.act != actDance && p.act != actEat {
+	if p.act != actNav && p.act != actDance && p.act != actEat && p.act != actPresent {
 		p.act = actIdle
 		p.actUntil = p.t + p.idleSecs(0.2, 0.9)
 	}
@@ -625,8 +686,14 @@ func (p *Pet) hop(hvx, h float64) {
 }
 
 // 목표 지점에 정확히 떨어지는 포물선 점프
-func (p *Pet) jump(tx, ty float64) {
-	apex := math.Max(p.y-ty, 0) + 50*p.S
+func (p *Pet) jump(tx, ty float64) { p.jumpLift(tx, ty, 50) }
+
+// lift: 목표보다 더 뛰어오르는 높이(pt)
+func (p *Pet) jumpLift(tx, ty, lift float64) {
+	if p.ground != nil {
+		p.jumpFrom = &jumpRec{p.ground.Wid, p.ground.Y, p.x}
+	}
+	apex := math.Max(p.y-ty, 0) + lift*p.S
 	vy0 := -math.Sqrt(2 * p.g() * apex)
 	tm := (-vy0 + math.Sqrt(vy0*vy0-2*p.g()*(p.y-ty))) / p.g()
 	p.ground = nil
@@ -634,6 +701,57 @@ func (p *Pet) jump(tx, ty float64) {
 	p.vx = clamp((tx-p.x)/tm, -1500*p.S, 1500*p.S)
 	p.dir = sgn(p.vx)
 	p.squashUntil = p.t + 4
+}
+
+// 아래쪽 목표로 뛰었는데 지금 발판 높이를 다시 지날 때 아직 지금 발판 위라면 도로 내려앉음
+// (목표가 지금 창에 가려진 바로 아래일 때) → 그럴 땐 끝까지 걸어가서 내려가야 함
+func (p *Pet) fallsBack(tx, ty float64, gr Seg) bool {
+	if ty <= gr.Y+1 {
+		return false
+	}
+	up := math.Sqrt(2 * p.g() * 50 * p.S)
+	tm := (up + math.Sqrt(up*up+2*p.g()*(ty-p.y))) / p.g()
+	xc := p.x + clamp((tx-p.x)/tm, -1500*p.S, 1500*p.S)*(2*up/p.g())
+	return xc >= gr.X0-1 && xc <= gr.X1+1
+}
+
+// 끝 바로 앞에 붙은 살짝 높거나 낮은 발판 (애매하게 겹친 창의 턱)
+func (p *Pet) ledgeAhead(gr Seg, dir float64) *Seg {
+	edge := gr.X0
+	if dir > 0 {
+		edge = gr.X1
+	}
+	px := edge + dir*p.spriteHalfW()
+	var best *Seg
+	for _, s := range p.allSegs() {
+		dy := math.Abs(s.Y - gr.Y)
+		if dy > 1 && dy < 45*p.S && px >= s.X0-2 && px <= s.X1+2 && (best == nil || s.Y < best.Y) {
+			c := s
+			best = &c
+		}
+	}
+	return best
+}
+
+// 턱 오르내리기: 낮은 톡 점프
+func (p *Pet) stepOnto(s Seg, dir float64, gr Seg) {
+	edge := gr.X0
+	if dir > 0 {
+		edge = gr.X1
+	}
+	hw := p.spriteHalfW()
+	p.x = edge - dir*2
+	tx := clamp(edge+dir*hw*1.5, s.X0+hw*0.6, s.X1-hw*0.6)
+	lift, key := 8.0, "stepDown"
+	if s.Y < gr.Y {
+		lift, key = 12, "stepUp"
+	}
+	if chance(0.5) {
+		p.talk(key, 40)
+	}
+	p.jumpLift(tx, s.Y, lift)
+	p.act = actIdle
+	p.actUntil = p.t + 20
 }
 
 // MARK: 매달리기
@@ -688,7 +806,7 @@ func (p *Pet) startClimb(wid int64, wallX, side float64, up bool, target Seg) {
 	p.act = actClimb
 	p.ground = nil
 	p.vx, p.vy = 0, 0
-	p.climb = &Climb{wid, wallX, side, up, target}
+	p.climb = &Climb{Wid: wid, WallX: wallX, Side: side, Up: up, Target: target}
 	p.x = wallX - side*4*p.U
 	if !up {
 		p.y += 4 * p.U
@@ -727,7 +845,11 @@ func (p *Pet) climbTick() {
 			}
 		}
 	} else {
-		p.y += 140 * p.S * p.dt
+		v := 140.0
+		if c.Slide {
+			v = 430
+		}
+		p.y += v * p.S * p.dt
 		if p.y >= c.Target.Y {
 			p.x = c.WallX - c.Side*p.spriteHalfW()*1.1
 			p.y = c.Target.Y
@@ -738,7 +860,7 @@ func (p *Pet) climbTick() {
 			p.actUntil = p.t + p.idleSecs(0.3, 1)
 		}
 	}
-	if chance(0.0008) {
+	if !c.Slide && chance(0.0008) {
 		p.startFall()
 		p.talk("drop", 50)
 	}
@@ -841,6 +963,31 @@ func (p *Pet) behave() {
 			}
 			p.act = actIdle
 			p.actUntil = p.t + secs(0.3, 1)
+		}
+	case actPresent:
+		p.lookOverride = &[2]int{0, -1} // 들고 있는 팻말을 올려다봄
+		if p.pick == nil || p.pick.endAt != 0 {
+			p.lookOverride = nil
+			p.act = actIdle
+			p.actUntil = p.t + 30
+		}
+	case actTeeter:
+		// 턱 끝에서 휘청휘청 → 톡 내려감
+		p.rot = math.Sin(float64(p.t)/3) * 10 * p.dir
+		if p.t > p.actUntil {
+			p.rot = 0
+			if s := p.teeterLedge; s != nil {
+				p.stepOnto(*s, p.dir, gr)
+			} else {
+				p.act = actIdle
+			}
+			p.teeterLedge = nil
+		}
+	case actConfused:
+		p.lookOverride = &[2]int{int(math.Sin(float64(p.t)/10) * 1.6), -1}
+		if p.t > p.actUntil {
+			p.lookOverride = nil
+			p.startWalk(gr, false, true)
 		}
 	}
 }
@@ -1041,7 +1188,7 @@ func (p *Pet) jumpSomewhere(gr Seg) bool {
 			continue
 		}
 		tx := clamp(p.x, s.X0+20, s.X1-20)
-		if math.Abs(tx-p.x) < 520*p.S && math.Abs(tx-p.x)+math.Abs(dy) > 30 {
+		if math.Abs(tx-p.x) < 520*p.S && math.Abs(tx-p.x)+math.Abs(dy) > 30 && !p.fallsBack(tx, s.Y, gr) {
 			cands = append(cands, s)
 			if s.Wid > 0 {
 				windows = append(windows, s)
@@ -1057,6 +1204,9 @@ func (p *Pet) jumpSomewhere(gr Seg) bool {
 	}
 	s := pool[rand.Intn(len(pool))]
 	tx := clamp(p.x+rnd(-120, 120)*p.S, s.X0+20, s.X1-20)
+	if p.fallsBack(tx, s.Y, gr) {
+		tx = clamp(p.x, s.X0+20, s.X1-20)
+	}
 	if math.Abs(tx-p.x) > 200*p.S {
 		p.talk("leap", 40)
 	} else {
@@ -1075,6 +1225,7 @@ func (p *Pet) leapTarget(gr Seg, dir float64) (*Seg, float64) {
 		edge = gr.X1
 	}
 	var cands []Seg
+	var txs []float64
 	hw := p.spriteHalfW()
 	for _, s := range p.allSegs() {
 		if (s.Wid == gr.Wid && math.Abs(s.Y-gr.Y) <= 1) || s.Wid == 0 || s.X1-s.X0 <= hw*2 {
@@ -1087,19 +1238,18 @@ func (p *Pet) leapTarget(gr Seg, dir float64) (*Seg, float64) {
 		gap := (near - edge) * dir
 		dy := gr.Y - s.Y
 		if gap > -hw && gap < 520*p.S && dy > -650*p.S && dy < 360*p.S {
-			cands = append(cands, s)
+			into := rnd(hw, math.Max(hw+1, math.Min(220*p.S, s.X1-s.X0-hw)))
+			if tx := near + dir*into; !p.fallsBack(tx, s.Y, gr) {
+				cands = append(cands, s)
+				txs = append(txs, tx)
+			}
 		}
 	}
 	if len(cands) == 0 {
 		return nil, 0
 	}
-	s := cands[rand.Intn(len(cands))]
-	near := s.X1
-	if dir > 0 {
-		near = s.X0
-	}
-	into := rnd(hw, math.Max(hw+1, math.Min(220*p.S, s.X1-s.X0-hw)))
-	return &s, near + dir*into
+	i := rand.Intn(len(cands))
+	return &cands[i], txs[i]
 }
 
 // 한 걸음. 발판 끝에서: 벽 타기 / 건너뛰기 / 매달리기 / 타고 내려가기 / 떨어지기 / 돌아서기
@@ -1107,6 +1257,23 @@ func (p *Pet) step(gr Seg, allowDrop, mustClimb, edgeWalk bool) {
 	nx := p.x + p.dir*p.speed*p.dt
 	if !(nx < gr.X0+10 || nx > gr.X1-10) {
 		p.x = nx
+		return
+	}
+	// 바로 앞이 살짝 높거나 낮은 턱이면 (겹친 창) 벽타기·큰 점프 대신 톡 오르내리기, 가끔 휘청
+	if s := p.ledgeAhead(gr, p.dir); s != nil && (mustClimb || allowDrop || s.Y < gr.Y || chance(0.6)) {
+		if s.Y > gr.Y && chance(0.35) {
+			if p.dir > 0 {
+				p.x = gr.X1 - 2
+			} else {
+				p.x = gr.X0 + 2
+			}
+			p.act = actTeeter
+			p.actUntil = p.t + 50
+			p.teeterLedge = s
+			p.talk("teeter", 50)
+		} else {
+			p.stepOnto(*s, p.dir, gr)
+		}
 		return
 	}
 	if w, top := p.wallBlocking(gr, p.dir); w != nil && (mustClimb || chance(0.6)) {
@@ -1139,16 +1306,21 @@ func (p *Pet) step(gr Seg, allowDrop, mustClimb, edgeWalk bool) {
 	}
 	if allowDrop && gr.Wid != 0 {
 		r := rand.Float64()
-		if gr.Wid > 0 && r < 0.25 {
+		if gr.Wid > 0 && r < 0.22 {
 			p.startHang(gr, p.dir)
 			return
 		}
-		if below := p.belowEdge(gr, p.dir); gr.Wid > 0 && r < 0.5 && below != nil {
+		if below := p.belowEdge(gr, p.dir); gr.Wid > 0 && r < 0.62 && below != nil {
 			wall := gr.X0
 			if p.dir > 0 {
 				wall = gr.X1
 			}
+			// 옆면 타고 내려가기, 또는 엉덩이로 슝 미끄럼
 			p.startClimb(gr.Wid, wall, -p.dir, false, *below)
+			if r >= 0.42 && p.climb != nil {
+				p.climb.Slide = true
+				p.talk("slide", 50)
+			}
 			return
 		}
 		if p.dir > 0 {
@@ -1249,14 +1421,23 @@ func (p *Pet) navigate(gr Seg) {
 		}
 	default:
 		jx := clamp(p.x, gs.X0+hw, gs.X1-hw)
-		if math.Abs(jx-p.x) < 520*p.S && gs.Y-gr.Y < 700*p.S {
-			p.jump(clamp(tx, jx-200*p.S, jx+200*p.S), gs.Y)
+		jt := clamp(tx, jx-200*p.S, jx+200*p.S)
+		if math.Abs(jx-p.x) < 520*p.S && gs.Y-gr.Y < 700*p.S && !p.fallsBack(jt, gs.Y, gr) {
+			p.jump(jt, gs.Y)
 			if chance(0.5) {
 				p.talk("leap", 40)
 			}
 			return
 		}
-		p.dir = sgn(tx - p.x)
+		// 목표가 지금 창 밑에 가려져 있으면 목표 쪽 가까운 끝으로 걸어가서 내려감
+		if tx > gr.X0 && tx < gr.X1 {
+			p.dir = 1
+			if tx-gr.X0 < gr.X1-tx {
+				p.dir = -1
+			}
+		} else {
+			p.dir = sgn(tx - p.x)
+		}
 		p.step(gr, true, true, false)
 	}
 }
@@ -1695,6 +1876,16 @@ func (p *Pet) eatFood() {
 
 // MARK: 마우스 (펫 창에서)
 func (p *Pet) mouseDown() {
+	// 팻말을 들고 있을 때: 팻말을 누르면 그 형식으로, 몸을 누르면 그만두기
+	if pk := p.pick; pk != nil && pk.endAt == 0 {
+		p.swallowClick = true
+		if p.pickHover >= 0 {
+			p.choose(p.pickHover)
+		} else {
+			p.cancelPick()
+		}
+		return
+	}
 	p.pressed = true
 	p.pressX, p.pressY = cursorPos()
 }
@@ -1718,6 +1909,10 @@ func (p *Pet) mouseMove() {
 
 func (p *Pet) mouseUp() {
 	p.pressed = false
+	if p.swallowClick {
+		p.swallowClick = false
+		return
+	}
 	if !p.dragging {
 		p.pendingChatAt = p.t + p.dblTicks // 더블클릭이 아니면 대화창
 		return
