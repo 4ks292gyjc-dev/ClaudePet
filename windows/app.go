@@ -20,6 +20,9 @@ var (
 	pShellNotifyIconW = shell32.NewProc("Shell_NotifyIconW")
 	pLoadIconW        = user32.NewProc("LoadIconW")
 	pKillTimer        = user32.NewProc("KillTimer")
+	pDragAcceptFiles  = shell32.NewProc("DragAcceptFiles")
+	pDragQueryFileW   = shell32.NewProc("DragQueryFileW")
+	pDragFinish       = shell32.NewProc("DragFinish")
 )
 
 const (
@@ -35,6 +38,7 @@ const (
 	BM_SETCHECK      = 0x00F1
 	WM_TRAY          = WM_APP + 2
 	WM_CHATDONE      = WM_APP + 1
+	WM_DROPFILES     = 0x0233
 )
 
 type NOTIFYICONDATAW struct {
@@ -191,6 +195,7 @@ func (p *Pet) applySize() {
 	h := int(170 * p.S * math.Max(1, settings.Size))
 	if p.hwnd == 0 {
 		p.hwnd = createLayered(w, h, false)
+		pDragAcceptFiles.Call(p.hwnd, 1) // 파일을 펫 위에 떨어뜨리면 변환 메뉴 (convert.go)
 	}
 	if p.surf == nil || p.surf.w != w || p.surf.h != h {
 		if p.surf != nil {
@@ -261,6 +266,17 @@ func layerProc(hwnd, msg, wp, lp uintptr) uintptr {
 			return 0
 		}
 		pet.mouseUp()
+		return 0
+	case WM_DROPFILES:
+		n, _, _ := pDragQueryFileW.Call(wp, 0xFFFFFFFF, 0, 0)
+		var files []string
+		for i := uintptr(0); i < n; i++ {
+			buf := make([]uint16, 32768)
+			pDragQueryFileW.Call(wp, i, ptr(&buf[0]), uintptr(len(buf)))
+			files = append(files, syscall.UTF16ToString(buf))
+		}
+		pDragFinish.Call(wp)
+		pet.dropped(files)
 		return 0
 	case WM_LBUTTONDBLCLK:
 		ignoreUp = true
@@ -445,7 +461,9 @@ func runClaude(msg string, cont bool) string {
 	if cont {
 		args = append(args, "--continue")
 	}
-	cmd := exec.Command(exe, append(args, msg)...)
+	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용
+	args = append(args, msg, "--allowedTools", "WebSearch", "WebFetch", "--append-system-prompt", assistantPrompt)
+	cmd := exec.Command(exe, args...)
 	cmd.Dir = petDir // 펫 대화는 이 폴더의 세션으로 분리
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	var out, errb bytes.Buffer

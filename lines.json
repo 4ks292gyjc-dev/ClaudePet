@@ -13,6 +13,7 @@
    "日本語"
   ]
  ],
+ "assistantPrompt": "You are ClaudePet, a desktop pet helper. Answer any question, not only about Claude. For weather or anything location-based, fetch https://wttr.in/?format=j1 (it locates the user by IP) and say which city it found. Use web search for current info such as news, prices or exchange rates. Reply briefly in the user's language, plain text, no markdown.",
  "en": {
   "lines": {
    "morning": [
@@ -509,7 +510,7 @@
    "settings": "Settings…",
    "quit": "Quit ClaudePet",
    "chatTitle": "Chat with Claude",
-   "chatPlaceholder": "Type a message, press Enter",
+   "chatPlaceholder": "Ask anything (e.g. today's weather), press Enter",
    "send": "Send",
    "you": "You",
    "settingsTitle": "ClaudePet Settings",
@@ -554,7 +555,14 @@
    "axOk": "Typing reactions are allowed",
    "axNeeded": "Typing reactions need Accessibility permission",
    "axOpen": "Open permission settings",
-   "showFullScreen": "Show over full-screen apps"
+   "showFullScreen": "Show over full-screen apps",
+   "convertTo": "Convert to %@",
+   "converting": "Converting…",
+   "converted": "Done! Saved next to the original.",
+   "convertFailed": "Couldn't convert that one.",
+   "convertNone": "I can't convert this file type yet.",
+   "needFfmpeg": "I need ffmpeg for this. Opened its page!",
+   "needOffice": "I need LibreOffice for this. Opened its page!"
   },
   "guide": [
    {
@@ -613,6 +621,47 @@
      },
      {
       "text": "Guide, Settings, Check for updates, and Quit are at the bottom."
+     }
+    ]
+   },
+   {
+    "title": "💬 Ask anything",
+    "items": [
+     {
+      "text": "The chat isn't only about Claude: ask about the weather, news, exchange rates and more. It searches the web, and for the weather it finds your city from your internet connection."
+     },
+     {
+      "text": "Answers take a few seconds to half a minute."
+     }
+    ]
+   },
+   {
+    "title": "🔄 Convert files",
+    "items": [
+     {
+      "text": "Drop a file onto the pet and pick a format. The new file is saved next to the original and shown to you."
+     },
+     {
+      "text": "Images (jpg, png, heic and more) → jpg, png, heic, pdf. Built in.",
+      "os": "mac"
+     },
+     {
+      "text": "Images (jpg, png, gif) → jpg, png, pdf. Built in.",
+      "os": "win"
+     },
+     {
+      "text": "Video and audio (mp4, mov, wav, m4a…) → mp3, mp4, gif, wav, m4a. Needs ffmpeg: brew install ffmpeg",
+      "os": "mac"
+     },
+     {
+      "text": "Video and audio (mp4, mov, wav, m4a…) → mp3, mp4, gif, wav, m4a. Needs ffmpeg: winget install Gyan.FFmpeg",
+      "os": "win"
+     },
+     {
+      "text": "Documents (docx, pptx, xlsx, hwp…) → pdf. Needs LibreOffice (libreoffice.org)."
+     },
+     {
+      "text": "PDF → Hangul (hwp) isn't supported: only the paid Hancom Office can write hwp files."
      }
     ]
    },
@@ -1166,7 +1215,7 @@
    "settings": "설정…",
    "quit": "ClaudePet 종료",
    "chatTitle": "Claude와 대화",
-   "chatPlaceholder": "메시지 입력 후 Enter",
+   "chatPlaceholder": "무엇이든 물어보세요 (예: 오늘 날씨) 후 Enter",
    "send": "보내기",
    "you": "나",
    "settingsTitle": "ClaudePet 설정",
@@ -1211,7 +1260,14 @@
    "axOk": "타이핑 반응 권한이 허용됐어요",
    "axNeeded": "타이핑 반응에는 손쉬운 사용 권한이 필요해요",
    "axOpen": "권한 설정 열기",
-   "showFullScreen": "전체 화면 앱 위에서도 보이기"
+   "showFullScreen": "전체 화면 앱 위에서도 보이기",
+   "convertTo": "%@로 변환",
+   "converting": "변환 중…",
+   "converted": "완료! 원본 옆에 저장했어요",
+   "convertFailed": "변환에 실패했어요",
+   "convertNone": "이 파일은 아직 못 바꿔요",
+   "needFfmpeg": "ffmpeg가 필요해요. 설치 페이지를 열었어요!",
+   "needOffice": "LibreOffice가 필요해요. 설치 페이지를 열었어요!"
   },
   "guide": [
    {
@@ -1270,6 +1326,47 @@
      },
      {
       "text": "가이드, 설정, 업데이트 확인, 종료는 메뉴 아래쪽에 있어요."
+     }
+    ]
+   },
+   {
+    "title": "💬 무엇이든 물어보기",
+    "items": [
+     {
+      "text": "대화창에서는 Claude 얘기만이 아니라 날씨, 뉴스, 환율 같은 것도 물어볼 수 있어요. 웹을 검색해서 알려 주고, 날씨는 인터넷 연결로 지금 있는 도시를 찾아요."
+     },
+     {
+      "text": "답이 오기까지 몇 초에서 30초쯤 걸려요."
+     }
+    ]
+   },
+   {
+    "title": "🔄 파일 변환",
+    "items": [
+     {
+      "text": "파일을 펫 위에 끌어다 놓고 바꿀 형식을 고르세요. 새 파일은 원본 옆에 저장되고, 저장된 위치를 보여 줘요."
+     },
+     {
+      "text": "이미지 (jpg, png, heic 등) → jpg, png, heic, pdf. 따로 설치할 것 없어요.",
+      "os": "mac"
+     },
+     {
+      "text": "이미지 (jpg, png, gif) → jpg, png, pdf. 따로 설치할 것 없어요.",
+      "os": "win"
+     },
+     {
+      "text": "동영상·음성 (mp4, mov, wav, m4a 등) → mp3, mp4, gif, wav, m4a. ffmpeg가 필요해요: brew install ffmpeg",
+      "os": "mac"
+     },
+     {
+      "text": "동영상·음성 (mp4, mov, wav, m4a 등) → mp3, mp4, gif, wav, m4a. ffmpeg가 필요해요: winget install Gyan.FFmpeg",
+      "os": "win"
+     },
+     {
+      "text": "문서 (docx, pptx, xlsx, hwp 등) → pdf. LibreOffice가 필요해요 (libreoffice.org)."
+     },
+     {
+      "text": "PDF → 한글(hwp)은 지원하지 않아요. hwp 파일은 유료인 한컴오피스만 만들 수 있어요."
      }
     ]
    },
@@ -1735,7 +1832,7 @@
    "settings": "設定…",
    "quit": "ClaudePet を終了",
    "chatTitle": "Claude と話す",
-   "chatPlaceholder": "メッセージを入力して Enter",
+   "chatPlaceholder": "なんでも聞いてね（例: 今日の天気）Enter で送信",
    "send": "送信",
    "you": "あなた",
    "settingsTitle": "ClaudePet 設定",
@@ -1780,7 +1877,14 @@
    "axOk": "タイピングへの反応は許可済みです",
    "axNeeded": "タイピングへの反応にはアクセシビリティの許可が必要です",
    "axOpen": "許可の設定を開く",
-   "showFullScreen": "全画面アプリの上にも表示"
+   "showFullScreen": "全画面アプリの上にも表示",
+   "convertTo": "%@に変換",
+   "converting": "変換中…",
+   "converted": "完了！元のファイルの隣に保存したよ",
+   "convertFailed": "変換に失敗しました",
+   "convertNone": "このファイルはまだ変換できないよ",
+   "needFfmpeg": "ffmpegが必要だよ。ページを開いたよ！",
+   "needOffice": "LibreOfficeが必要だよ。ページを開いたよ！"
   },
   "guide": [
    {
@@ -1839,6 +1943,47 @@
      },
      {
       "text": "ガイド、設定、アップデートを確認、終了はメニューの下のほうにあります。"
+     }
+    ]
+   },
+   {
+    "title": "💬 なんでも聞く",
+    "items": [
+     {
+      "text": "チャットではClaudeのことだけでなく、天気やニュース、為替なども聞けます。ウェブを検索して答え、天気はインターネット接続から今いる都市を見つけます。"
+     },
+     {
+      "text": "答えが出るまで数秒〜30秒ほどかかります。"
+     }
+    ]
+   },
+   {
+    "title": "🔄 ファイル変換",
+    "items": [
+     {
+      "text": "ファイルをペットの上にドロップして形式を選ぶと、元のファイルの隣に新しいファイルを保存して場所を見せます。"
+     },
+     {
+      "text": "画像 (jpg, png, heic など) → jpg, png, heic, pdf。追加インストール不要。",
+      "os": "mac"
+     },
+     {
+      "text": "画像 (jpg, png, gif) → jpg, png, pdf。追加インストール不要。",
+      "os": "win"
+     },
+     {
+      "text": "動画・音声 (mp4, mov, wav, m4a など) → mp3, mp4, gif, wav, m4a。ffmpegが必要: brew install ffmpeg",
+      "os": "mac"
+     },
+     {
+      "text": "動画・音声 (mp4, mov, wav, m4a など) → mp3, mp4, gif, wav, m4a。ffmpegが必要: winget install Gyan.FFmpeg",
+      "os": "win"
+     },
+     {
+      "text": "文書 (docx, pptx, xlsx, hwp など) → pdf。LibreOfficeが必要 (libreoffice.org)。"
+     },
+     {
+      "text": "PDF → ハングル(hwp)には対応していません。hwpファイルを作れるのは有料のHancom Officeだけです。"
      }
     ]
    },

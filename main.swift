@@ -196,6 +196,14 @@ final class PetView: NSView {
     override func mouseDragged(with e: NSEvent) { pet?.mouseDragged() }
     override func mouseUp(with e: NSEvent) { pet?.mouseUp(e) }
     override func rightMouseDown(with e: NSEvent) { pet?.showMenu(e, in: self) }
+    // 파일을 펫 위에 떨어뜨리면 변환 메뉴
+    override func draggingEntered(_ s: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func performDragOperation(_ s: NSDraggingInfo) -> Bool {
+        let urls = s.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        // 끌기가 끝난 뒤에 메뉴를 띄워야 Finder 가 안 멈춤
+        DispatchQueue.main.async { self.pet?.dropped(urls) }
+        return !urls.isEmpty
+    }
 }
 
 final class FoodView: NSView {
@@ -251,7 +259,9 @@ final class ChatPanel: NSPanel {
         let p = Process()
         // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 $1 로 넘겨 셸 해석을 피함.
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\"", "zsh", msg]
+        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용 (안내문은 lines.json 의 assistantPrompt)
+        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --allowedTools WebSearch WebFetch --append-system-prompt \"$2\"",
+                       "zsh", msg, langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe()
         p.standardOutput = out; p.standardError = err
@@ -367,6 +377,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         view.frame = NSRect(x: 0, y: 0, width: W, height: H)
         view.pet = self
+        view.registerForDraggedTypes([.fileURL])
         window.contentView = view
         x = CGFloat.random(in: screenCG.width * 0.2...screenCG.width * 0.8); y = topLimit + spriteH + 10
         let hour = Calendar.current.component(.hour, from: Date())
@@ -1279,6 +1290,45 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSMenu.popUpContextMenu(buildMenu(), with: e, for: v)
     }
     @objc func menuChat() { openChat() }
+
+    // MARK: 파일 변환 (Converter.swift)
+    func dropped(_ urls: [URL]) {
+        guard let first = urls.first else { return }
+        let ts = Converter.targets(first.pathExtension)
+        if ts.isEmpty { say(ui("convertNone"), 150); return }
+        let m = NSMenu()
+        for e in ts {
+            let i = NSMenuItem(title: ui("convertTo").replacingOccurrences(of: "%@", with: e.uppercased()), action: #selector(convertPicked(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = (urls, e)
+            m.addItem(i)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    @objc func convertPicked(_ item: NSMenuItem) {
+        guard let (urls, ext) = item.representedObject as? ([URL], String) else { return }
+        let files = urls.filter { Converter.targets($0.pathExtension).contains(ext) }
+        var left = files.count, outs: [URL] = [], err: String?
+        say(ui("converting"), 60 * 600)
+        for u in files {
+            Converter.convert(u, to: ext) { [weak self] out, e in
+                guard let self else { return }
+                if let out { outs.append(out) } else { err = err ?? e }
+                left -= 1
+                guard left == 0 else { return }
+                if !outs.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(outs) }
+                if let err {
+                    self.say(ui(err), 240)
+                    let page = ["needFfmpeg": "https://ffmpeg.org/download.html", "needOffice": "https://www.libreoffice.org/download/"][err]
+                    if let page, let url = URL(string: page) { NSWorkspace.shared.open(url) }
+                } else {
+                    self.say(ui("converted"), 150)
+                    if self.ground != nil { self.hop(0, 45) }
+                }
+            }
+        }
+    }
     @objc func menuDance() { if ground != nil { act = .dance; actUntil = t + secs(3, 5); talk("dance", 120) } }
     @objc func menuExplore() { if let gr = ground { explore(gr); talk("explore", 70) } }
     @objc func menuSleep() { if act == .sleep { lastInputTick = t; wake() } else if ground != nil { act = .sleep; talk("sleep", 60) } }

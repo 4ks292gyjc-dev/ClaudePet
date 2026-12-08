@@ -2,7 +2,9 @@
 
 A pixel Claude that lives on your desktop: it walks on top of your windows, leaps between them,
 climbs their sides, reacts to your cursor, apps and typing, and reacts when Claude Code is
-thinking, waiting for you, or done. Click it to chat with Claude.
+thinking, waiting for you, or done. Click it to chat with Claude: ask it anything, weather and news included.
+Drop a file on it to convert it (images ↔ pdf, video → mp3/gif, documents → pdf; video needs ffmpeg,
+documents need LibreOffice).
 
 ## Install
 

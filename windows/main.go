@@ -97,6 +97,7 @@ type langPack struct {
 }
 
 var languages [][2]string
+var assistantPrompt string
 var packs = map[string]langPack{}
 
 func loadLines() {
@@ -105,6 +106,7 @@ func loadLines() {
 		return
 	}
 	_ = json.Unmarshal(raw["languages"], &languages)
+	_ = json.Unmarshal(raw["assistantPrompt"], &assistantPrompt)
 	for _, l := range languages {
 		var p langPack
 		if json.Unmarshal(raw[l[0]], &p) == nil {
