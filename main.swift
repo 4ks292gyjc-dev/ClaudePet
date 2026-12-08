@@ -259,8 +259,9 @@ final class ChatPanel: NSPanel {
         let p = Process()
         // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 $1 로 넘겨 셸 해석을 피함.
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용 (안내문은 lines.json 의 assistantPrompt)
-        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --allowedTools WebSearch WebFetch --append-system-prompt \"$2\"",
+        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용 (안내문은 lines.json 의 assistantPrompt).
+        // Bash 는 여기서 승인받을 길이 없는데, 있으면 curl 부터 시도하다 포기해서 아예 뺌.
+        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --allowedTools WebSearch WebFetch --disallowedTools Bash --append-system-prompt \"$2\"",
                        "zsh", msg, langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe()

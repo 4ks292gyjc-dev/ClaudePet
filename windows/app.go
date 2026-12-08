@@ -461,8 +461,8 @@ func runClaude(msg string, cont bool) string {
 	if cont {
 		args = append(args, "--continue")
 	}
-	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용
-	args = append(args, msg, "--allowedTools", "WebSearch", "WebFetch", "--append-system-prompt", assistantPrompt)
+	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구만 허용. Bash 는 승인받을 길이 없는데 있으면 curl 부터 시도하다 포기해서 뺌.
+	args = append(args, msg, "--allowedTools", "WebSearch", "WebFetch", "--disallowedTools", "Bash", "--append-system-prompt", assistantPrompt)
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = petDir // 펫 대화는 이 폴더의 세션으로 분리
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
