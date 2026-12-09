@@ -12,7 +12,7 @@ fi
 
 rm -rf ClaudePet.app
 mkdir -p ClaudePet.app/Contents/MacOS ClaudePet.app/Contents/Resources
-swiftc -O main.swift Updater.swift Converter.swift ChatPanel.swift WhatsNew.swift AIConnect.swift -o ClaudePet.app/Contents/MacOS/ClaudePet
+swiftc -O main.swift Updater.swift Converter.swift ChatPanel.swift WhatsNew.swift Offline.swift -o ClaudePet.app/Contents/MacOS/ClaudePet
 cp lines.json ClaudePet.app/Contents/Resources/
 cat > ClaudePet.app/Contents/Info.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

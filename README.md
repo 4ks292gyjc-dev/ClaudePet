@@ -3,8 +3,8 @@
 A pixel Claude that lives on your desktop: it walks on top of your windows, leaps between them,
 climbs their sides, reacts to your cursor, apps and typing, and reacts when Claude Code is
 thinking, waiting for you, or done. Click it to chat with Claude: ask it anything, weather and news included.
-No Claude Code (it needs a paid Claude plan)? **🤖 Connect AI** in the menu walks you through a free Groq key
-instead; web search works there too, within Groq's free limits (about 2–4 searches a minute, ~1,000 questions a day).
+Chat needs Claude Code (a paid Claude plan or Console account); without it the pet still answers the time, date,
+calculations and weather (from wttr.in), no AI needed.
 Drop a file on it to convert it (images ↔ pdf, video → mp3/gif, documents → pdf; video needs ffmpeg,
 documents need LibreOffice).
 For work: **Tidy clipboard** (menu, or the chips under the chat box on Mac) summarizes, translates, polishes or

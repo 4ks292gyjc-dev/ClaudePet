@@ -28,7 +28,6 @@ struct Settings: Codable {
     var axPrompted = false    // 손쉬운 사용 권한을 이미 한 번 물어봤는지
     var showInFullScreen = true
     var lastVersion = ""      // 마지막으로 실행한 버전 (업데이트 뒤 새 기능 소개를 한 번 보여 주려고)
-    var ai = ""               // 대화에 쓸 AI: "" Claude Code, "groq" (키는 키체인에)
 
     static func load() -> Settings {
         // 파일에 없는 항목은 기본값으로 채움
@@ -251,8 +250,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var H: CGFloat { 170 * S * max(1, settings.size) }
     var window: NSWindow!
     let view = PetView()
-    lazy var chat: ChatPanel = { let c = ChatPanel(); c.onNeedSetup = { [weak self] in self?.setup.present($0) }; return c }()
-    lazy var setup: SetupPanel = { let s = SetupPanel(); s.onConnected = { [weak self] in self?.chat.noteConnected($0) }; return s }()
+    lazy var chat = ChatPanel()
     var chatPlaced = false   // 한 번 자리 잡으면 사용자가 옮긴 자리 유지
     let updater = Updater()
     var settingsWindow: SettingsWindow?
@@ -469,7 +467,6 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(ui("explore"), #selector(menuExplore))
         add(act == .sleep ? ui("wake") : ui("sleep"), #selector(menuSleep))
         menu.addItem(.separator())
-        add("🤖 " + ui("aiMenu"), #selector(showSetup))
         add("📖 " + ui("guide"), #selector(openGuide))
         add("👋 " + ui("welcome"), #selector(showWelcome))
         if WhatsNewPanel.slides() != nil { add("✨ " + ui("whatsNew"), #selector(showWhatsNew)) }
@@ -1392,7 +1389,6 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showWhatsNew() { showIntro(welcome: false) }
-    @objc func showSetup() { if !setup.isVisible { setup.present() } else { setup.orderFrontRegardless() } }
     @objc func showWelcome() { showIntro(welcome: true) }
     func showIntro(welcome: Bool) {
         if whatsNew == nil { whatsNew = WhatsNewPanel() }
