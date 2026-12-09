@@ -367,7 +367,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // 빠르게: 가벼운 haiku 모델, MCP 서버·설정·플러그인 안 불러옴 (시작만 3초 넘게 걸렸음).
         // 답은 stream-json 으로 받아 써지는 대로 보여 줌.
-        p.arguments = ["-lc", "claude -p \(sessionArgs) --model haiku --strict-mcp-config --setting-sources '' \(tools) --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
+        // 로그인 셸은 .zshrc 를 안 읽어서, 공식 설치 위치(~/.local/bin)·Homebrew·npm 을 PATH 앞에 붙여 둠
+        p.arguments = ["-lc", "export PATH=\"$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin:$HOME/.npm-global/bin:$PATH\"; claude -p \(sessionArgs) --model haiku --strict-mcp-config --setting-sources '' \(tools) --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
                        "zsh", langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe(), inp = Pipe()
