@@ -347,6 +347,39 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     }
 
     // shown: 내 말풍선에 보일 글, prompt: Claude 에게 실제로 보낼 글
+    // Claude Code 를 찾을 PATH: 흔한 설치 폴더 + 사용자 셸(.zshrc·.bashrc)이 만드는 PATH. 앱 시작 때 한 번 구함.
+    // Finder 로 연 앱은 PATH 가 /usr/bin:/bin 뿐이라, 이게 없으면 설치돼 있어도 "Claude Code 없음" 이 됨.
+    static let claudeSearchPath: String = {
+        let h = NSHomeDirectory()
+        var dirs = ["\(h)/.local/bin", "\(h)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin", "\(h)/.npm-global/bin",
+                    "\(h)/.bun/bin", "\(h)/.volta/bin", "\(h)/Library/pnpm", "\(h)/.yarn/bin", "\(h)/.asdf/shims",
+                    "\(h)/.local/share/mise/shims", "\(h)/n/bin"]
+        let nvm = "\(h)/.nvm/versions/node"   // nvm 은 버전마다 폴더 (새 버전 먼저)
+        dirs += ((try? FileManager.default.contentsOfDirectory(atPath: nvm)) ?? [])
+            .sorted { $0.compare($1, options: .numeric) == .orderedDescending }.map { "\(nvm)/\($0)/bin" }
+        // 사용자 셸을 대화형으로 한 번 띄워 PATH 를 받음 (zsh·bash 만, 4초 넘으면 포기)
+        let sh = ProcessInfo.processInfo.environment["SHELL"].flatMap { $0.hasSuffix("/zsh") || $0.hasSuffix("/bash") ? $0 : nil } ?? "/bin/zsh"
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: sh)
+        p.arguments = ["-ilc", "printf '\\n__CLAUDEPET__%s\\n' \"$PATH\""]
+        p.standardOutput = out; p.standardError = FileHandle.nullDevice; p.standardInput = FileHandle.nullDevice
+        // 출력은 핸들러로 모아서 표시가 보이면 바로 끝냄 (셸이 띄운 다른 프로그램이 파이프를 잡고 있어도 안 멈춤)
+        var data = Data(); let lock = NSLock()
+        out.fileHandleForReading.readabilityHandler = { h in let c = h.availableData; lock.lock(); data.append(c); lock.unlock(); if c.isEmpty { h.readabilityHandler = nil } }
+        var found: String?
+        if (try? p.run()) != nil {
+            for _ in 0..<80 {   // 50ms × 80 = 4초
+                lock.lock(); let s = String(decoding: data, as: UTF8.self); lock.unlock()
+                if let r = s.range(of: "__CLAUDEPET__"), let e = s[r.upperBound...].firstIndex(of: "\n") { found = String(s[r.upperBound..<e]); break }
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            if p.isRunning { p.terminate() }
+        }
+        out.fileHandleForReading.readabilityHandler = nil
+        if let found { dirs.append(found) }
+        return dirs.joined(separator: ":")
+    }()
+
     func ask(shown: String, prompt: String, mode: Mode) {
         guard !busy else { return }
         if mode == .file { newChat(); fileChat = true }   // 파일은 새 대화에서 (앞의 대화 내용과 섞이지 않게)
@@ -367,8 +400,9 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // 빠르게: 가벼운 haiku 모델, MCP 서버·설정·플러그인 안 불러옴 (시작만 3초 넘게 걸렸음).
         // 답은 stream-json 으로 받아 써지는 대로 보여 줌.
-        // 로그인 셸은 .zshrc 를 안 읽어서, 공식 설치 위치(~/.local/bin)·Homebrew·npm 을 PATH 앞에 붙여 둠
-        p.arguments = ["-lc", "export PATH=\"$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin:$HOME/.npm-global/bin:$PATH\"; claude -p \(sessionArgs) --model haiku --strict-mcp-config --setting-sources '' \(tools) --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
+        // 로그인 셸은 .zshrc 를 안 읽어서, 사용자 셸의 PATH 와 흔한 설치 폴더(claudeSearchPath)를 앞에 붙여 둠
+        var env = ProcessInfo.processInfo.environment; env["CLAUDEPET_PATH"] = Self.claudeSearchPath; p.environment = env
+        p.arguments = ["-lc", "export PATH=\"$CLAUDEPET_PATH:$PATH\"; claude -p \(sessionArgs) --model haiku --strict-mcp-config --setting-sources '' \(tools) --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
                        "zsh", langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe(), inp = Pipe()

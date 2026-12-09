@@ -13,7 +13,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -645,11 +644,8 @@ func newUUID() string {
 
 // extra: 대화 이어 가기·도구 인자. 두 번째 값은 claude 가 잘 끝났는지
 func runClaude(msg string, extra []string) (string, bool) {
-	exe, err := exec.LookPath("claude")
-	if err != nil {
-		exe = filepath.Join(home, ".local", "bin", "claude.exe")
-	}
-	if _, err := os.Stat(exe); err != nil { // Claude Code 가 없음 → 오류 문구 대신 설치 안내
+	exe := findClaude()
+	if exe == "" { // Claude Code 가 없음 → 오류 문구 대신 설치 안내
 		return ui("needClaudeWin"), false
 	}
 	args := append([]string{"-p"}, extra...)

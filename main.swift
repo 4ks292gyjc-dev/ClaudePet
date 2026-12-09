@@ -333,6 +333,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: 시작
     func applicationDidFinishLaunching(_ n: Notification) {
+        DispatchQueue.global(qos: .utility).async { _ = ChatPanel.claudeSearchPath }   // 대화 전에 미리 (셸 띄우는 데 1초쯤)
         try? FileManager.default.createDirectory(at: petDir, withIntermediateDirectories: true)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: .borderless, backing: .buffered, defer: false)
         window.isOpaque = false
