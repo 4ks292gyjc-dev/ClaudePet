@@ -106,6 +106,9 @@ type langPack struct {
 		Version string `json:"version"`
 		Slides  []slide `json:"slides"`
 	} `json:"whatsNew"`
+	Welcome struct {
+		Slides []slide `json:"slides"`
+	} `json:"welcome"`
 }
 
 var languages [][2]string

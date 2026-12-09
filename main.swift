@@ -344,8 +344,10 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if CommandLine.arguments.contains("--settings") { openSettings() }
         if CommandLine.arguments.contains("--guide") { openGuide() }
         Reader.clear()   // 지난번에 읽으려고 복사해 둔 파일
-        // 업데이트하고 처음 켰으면 새 기능 소개 (새로 설치한 사람은 가이드 안내만)
+        // 업데이트하고 처음 켰으면 새 기능 소개
         if CommandLine.arguments.contains("--whats-new") || (!firstRun && WhatsNewPanel.due(since: settings.lastVersion)) { showWhatsNew() }
+        // 처음 설치하고 켰으면 모든 기능 소개
+        if CommandLine.arguments.contains("--welcome") || firstRun { showWelcome() }
         // 처음 실행이면 가이드 위치를 알려 주고 설정 파일을 만들어 둠
         if firstRun { say(line("firstRun"), 400) }
         if firstRun || settings.lastVersion != appVersion { settings.lastVersion = appVersion; settings.save() }
@@ -456,6 +458,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(act == .sleep ? ui("wake") : ui("sleep"), #selector(menuSleep))
         menu.addItem(.separator())
         add("📖 " + ui("guide"), #selector(openGuide))
+        add("👋 " + ui("welcome"), #selector(showWelcome))
         if WhatsNewPanel.slides() != nil { add("✨ " + ui("whatsNew"), #selector(showWhatsNew)) }
         add(ui("settings"), #selector(openSettingsMenu))
         add(ui("checkUpdates"), #selector(checkUpdates))
@@ -1375,9 +1378,11 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if chat.clip(ChatPanel.clipKinds[i.tag]) { openChat() } else { say(ui("clipEmpty"), 150) }
     }
 
-    @objc func showWhatsNew() {
+    @objc func showWhatsNew() { showIntro(welcome: false) }
+    @objc func showWelcome() { showIntro(welcome: true) }
+    func showIntro(welcome: Bool) {
         if whatsNew == nil { whatsNew = WhatsNewPanel() }
-        whatsNew?.present()
+        whatsNew?.present(welcome: welcome)
     }
 
     // MARK: 파일 변환 (Converter.swift)

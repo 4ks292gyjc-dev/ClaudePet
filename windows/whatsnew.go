@@ -2,9 +2,11 @@
 
 package main
 
-// 업데이트 뒤 처음 켤 때 한 번 뜨는 새 기능 소개 (Mac 판 WhatsNew.swift 와 같은 모양).
+// 넘겨 보는 소개 슬라이드 (Mac 판 WhatsNew.swift 와 같은 모양).
 // 대화창과 같은 아이보리·테라코타 톤: 연한 판 위에 통통 뛰는 펫과 아이콘, 제목, 설명, 진행 점, 이전·다음 버튼.
-// 내용은 lines.json 의 언어별 whatsNew. 메뉴의 '새 기능'으로 다시 볼 수 있음.
+//   welcome  — 처음 설치하고 켰을 때 모든 기능 소개 (lines.json 의 언어별 welcome)
+//   whatsNew — 업데이트 뒤 처음 켤 때 새 기능 소개
+// 메뉴의 '펫 소개 보기'·'새 기능'으로 다시 볼 수 있음.
 
 import (
 	"strings"
@@ -17,7 +19,7 @@ var (
 	wnHwnd, wnNext, wnBack uintptr
 	wnPage, wnPhase        int
 	wnSlides               []slide
-	wnVersion              string
+	wnVersion, wnTag       string
 	wnFonts                [4]uintptr // 머리표, 아이콘, 제목, 본문
 )
 
@@ -44,9 +46,23 @@ func whatsNewSlides() []slide {
 func whatsNewDue(last string) bool { return whatsNewSlides() != nil && versionNewer(wnVersion, last) }
 
 func showWhatsNew() {
-	if wnSlides = whatsNewSlides(); wnSlides == nil {
-		return
+	if s := whatsNewSlides(); s != nil {
+		openSlides(s, strings.ReplaceAll(ui("whatsNewTag"), "%@", wnVersion))
 	}
+}
+
+func showWelcome() {
+	s := packs[settings.Language].Welcome.Slides
+	if len(s) == 0 {
+		s = packs["en"].Welcome.Slides
+	}
+	if len(s) > 0 {
+		openSlides(s, ui("welcomeTag"))
+	}
+}
+
+func openSlides(s []slide, tag string) {
+	wnSlides, wnTag = s, tag
 	if wnHwnd != 0 {
 		pDestroyWindow.Call(wnHwnd)
 	}
@@ -118,7 +134,7 @@ func paintWhatsNew(hwnd uintptr) {
 	const wrap = 0x10 | 0x800 // DT_WORDBREAK | DT_NOPREFIX
 
 	r := RECT{sc(wnM), sc(20), sc(wnW - wnM), sc(40)}
-	wnText(dc, wnFonts[0], clrAccent, strings.ReplaceAll(ui("whatsNewTag"), "%@", wnVersion), &r, 0x20|0x800) // DT_SINGLELINE
+	wnText(dc, wnFonts[0], clrAccent, wnTag, &r, 0x20|0x800) // DT_SINGLELINE
 
 	// 그림 판 + 펫 (짝수 박자에 살짝 뜀) + 아이콘
 	hr := heroRect()

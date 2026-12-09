@@ -1,13 +1,17 @@
 import AppKit
 
-// 업데이트 뒤 처음 켤 때 한 번 뜨는 새 기능 소개. 대화창과 같은 아이보리·테라코타 톤에 넘겨 보는 몇 장짜리 슬라이드.
-// 내용은 lines.json 의 언어별 whatsNew (version, slides: icon·title·body). 메뉴의 '새 기능'으로 다시 볼 수 있음.
+// 넘겨 보는 몇 장짜리 소개 슬라이드. 대화창과 같은 아이보리·테라코타 톤.
+//   welcome  — 처음 설치하고 켰을 때 모든 기능 소개 (lines.json 의 언어별 welcome)
+//   whatsNew — 업데이트 뒤 처음 켤 때 새 기능 소개 (whatsNew: version, slides)
+// 메뉴의 '펫 소개 보기'·'새 기능'으로 다시 볼 수 있음.
 final class WhatsNewPanel: NSPanel {
-    // 이 앱 버전에 해당하는 슬라이드. 앱보다 새 버전용이면 (아직 안 나온 기능) 없음
-    static func slides() -> (version: String, items: [[String: String]])? {
-        let w = (langTable(settings.language)["whatsNew"] ?? langTable("en")["whatsNew"]) as? [String: Any]
-        guard let v = w?["version"] as? String, let s = w?["slides"] as? [[String: String]], !s.isEmpty,
-              !versionNewer(v, than: appVersion) else { return nil }
+    // 새 기능 슬라이드는 이 앱 버전에 해당할 때만 (앱보다 새 버전용이면 아직 안 나온 기능)
+    static func slides(welcome: Bool = false) -> (version: String, items: [[String: String]])? {
+        let key = welcome ? "welcome" : "whatsNew"
+        let w = (langTable(settings.language)[key] ?? langTable("en")[key]) as? [String: Any]
+        guard let s = w?["slides"] as? [[String: String]], !s.isEmpty else { return nil }
+        if welcome { return (appVersion, s) }
+        guard let v = w?["version"] as? String, !versionNewer(v, than: appVersion) else { return nil }
         return (v, s)
     }
     static func due(since last: String) -> Bool { slides().map { versionNewer($0.version, than: last) } ?? false }
@@ -89,10 +93,10 @@ final class WhatsNewPanel: NSPanel {
         body.preferredMaxLayoutWidth = 440 - 2 * m
     }
 
-    func present() {
-        guard let s = Self.slides() else { return }
+    func present(welcome: Bool = false) {
+        guard let s = Self.slides(welcome: welcome) else { return }
         items = s.items; page = 0
-        tag.attributedStringValue = NSAttributedString(string: ui("whatsNewTag").replacingOccurrences(of: "%@", with: s.version),
+        tag.attributedStringValue = NSAttributedString(string: welcome ? ui("welcomeTag") : ui("whatsNewTag").replacingOccurrences(of: "%@", with: s.version),
                                                        attributes: [.kern: 1.2, .font: tag.font!, .foregroundColor: Theme.accent])
         show(animated: false)
         center()

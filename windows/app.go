@@ -183,9 +183,13 @@ func run(openSettings bool) {
 	}
 	// 처음 실행이면 가이드 위치를 알려 주고 설정 파일을 만들어 둠
 	clearInbox() // 지난번에 읽으려고 복사해 둔 파일
-	// 업데이트하고 처음 켰으면 새 기능 소개 (새로 설치한 사람은 가이드 안내만)
+	// 업데이트하고 처음 켰으면 새 기능 소개
 	if slices.Contains(os.Args[1:], "--whats-new") || (!firstRun && whatsNewDue(settings.LastVersion)) {
 		showWhatsNew()
+	}
+	// 처음 설치하고 켰으면 모든 기능 소개
+	if slices.Contains(os.Args[1:], "--welcome") || firstRun {
+		showWelcome()
 	}
 	if firstRun {
 		p.say(line("firstRun", ""), 400)
@@ -386,6 +390,7 @@ func showMenu() {
 	}
 	pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
 	add(10, "📖 "+ui("guide"))
+	add(12, "👋 "+ui("welcome"))
 	if whatsNewSlides() != nil {
 		add(11, "✨ "+ui("whatsNew"))
 	}
@@ -434,6 +439,8 @@ func showMenu() {
 		showGuide()
 	case 11:
 		showWhatsNew()
+	case 12:
+		showWelcome()
 	case 21, 22, 23, 24:
 		p.clip(clipKinds[id-21])
 	}
