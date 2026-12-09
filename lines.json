@@ -1803,22 +1803,22 @@
    }
   ],
   "whatsNew": {
-   "version": "1.5.0",
+   "version": "1.5.2",
    "slides": [
     {
-     "icon": "✨",
-     "title": "Your pet can help at work now",
-     "body": "Two new helpers for everyday office tasks. Take a quick look — it's three pages."
+     "icon": "🤖",
+     "title": "Chat without Claude Code",
+     "body": "No paid Claude plan? Chat with the pet through a free Groq key. Choose ‘🤖 Connect AI’ in the pet menu: a small window walks you through it, and copying the key is enough to connect."
     },
     {
-     "icon": "📋",
-     "title": "Tidy your clipboard",
-     "body": "Copy some text, then pick Summarize, Translate, Polish or Fix spelling — from the pet's menu (Tidy clipboard) or the buttons under the chat box. The result goes straight back to your clipboard, so just paste."
+     "icon": "🌐",
+     "title": "Web search on the free AI too",
+     "body": "With Groq the pet still looks up news, weather and rates. Free keys allow about 2–4 web searches a minute and about 1,000 questions a day; past that it answers without searching for a moment."
     },
     {
-     "icon": "📄",
-     "title": "Drop a file, get the gist",
-     "body": "Drop a PDF, image, text or csv file (and Word files on Mac) on the pet and tap the READ sign. It sums up the key points, and you can keep asking about the file in chat. The file's contents are sent to Claude to answer."
+     "icon": "🛡️",
+     "title": "Safer",
+     "body": "Tidying copied text or reading dropped files never uses the web, so hidden instructions in them can't send anything out. Updates install only when signed the same way, and there's a New chat button."
     }
    ]
   },
@@ -3614,22 +3614,22 @@
    }
   ],
   "whatsNew": {
-   "version": "1.5.0",
+   "version": "1.5.2",
    "slides": [
     {
-     "icon": "✨",
-     "title": "이제 업무도 도와줄게요",
-     "body": "매일 하는 사무 일을 덜어 줄 기능 두 가지가 생겼어요. 세 장이면 다 볼 수 있어요."
+     "icon": "🤖",
+     "title": "Claude Code 없이도 대화해요",
+     "body": "Claude 유료 요금제가 없어도 무료 Groq 키로 펫과 대화할 수 있어요. 펫 메뉴의 ‘🤖 AI 연결’을 누르면 작은 안내 창이 한 단계씩 도와주고, 키를 복사만 하면 알아서 연결돼요."
     },
     {
-     "icon": "📋",
-     "title": "클립보드 정리",
-     "body": "글을 복사한 뒤 펫 메뉴의 ‘클립보드 정리’나 대화창 아래 버튼에서 요약 · 번역 · 다듬기 · 맞춤법을 고르세요. 결과가 바로 클립보드에 들어가서 붙여넣기만 하면 돼요."
+     "icon": "🌐",
+     "title": "무료 AI도 웹 검색",
+     "body": "Groq로 대화할 때도 뉴스 · 날씨 · 환율을 찾아 답해요. 다만 무료 키는 웹 검색이 1분에 2~4번쯤, 질문은 하루 1,000번쯤까지예요. 넘으면 잠깐 검색 없이 답해요."
     },
     {
-     "icon": "📄",
-     "title": "파일을 놓으면 핵심만",
-     "body": "PDF · 이미지 · 텍스트 · csv 파일(맥은 워드 문서도)을 펫에 끌어다 놓고 ‘읽기’ 팻말을 누르세요. 핵심을 요약해 주고, 대화창에서 그 파일에 대해 계속 물어볼 수 있어요. 답을 만들려고 파일 내용을 Claude에게 보내요."
+     "icon": "🛡️",
+     "title": "더 안전해졌어요",
+     "body": "복사한 글이나 놓은 파일을 다룰 때는 웹을 쓰지 않아서, 글 속에 숨은 지시가 있어도 내용이 밖으로 나가지 않아요. 업데이트는 같은 서명이 있는 것만 설치하고, 새 대화 버튼도 생겼어요."
     }
    ]
   },
@@ -5329,22 +5329,22 @@
    }
   ],
   "whatsNew": {
-   "version": "1.5.0",
+   "version": "1.5.2",
    "slides": [
     {
-     "icon": "✨",
-     "title": "お仕事も手伝えるようになったよ",
-     "body": "毎日の事務作業を楽にする機能がふたつ増えました。3ページで全部見られます。"
+     "icon": "🤖",
+     "title": "Claude Code なしでも話せます",
+     "body": "Claude の有料プランがなくても、無料の Groq キーでペットと話せます。メニューの「🤖 AI を接続」を押すと小さな案内ウィンドウが順に手伝い、キーをコピーするだけでつながります。"
     },
     {
-     "icon": "📋",
-     "title": "クリップボード整理",
-     "body": "文章をコピーしてから、ペットのメニューの「クリップボード整理」かチャット欄の下のボタンで、要約・翻訳・整える・誤字チェックを選んでね。結果はそのままクリップボードに入るので、貼り付けるだけ。"
+     "icon": "🌐",
+     "title": "無料 AI でもウェブ検索",
+     "body": "Groq で話すときもニュース・天気・為替を調べて答えます。ただし無料キーはウェブ検索が1分に2〜4回ほど、質問は1日1,000回ほどまで。超えると少しの間検索なしで答えます。"
     },
     {
-     "icon": "📄",
-     "title": "ファイルを置くと要点だけ",
-     "body": "PDF・画像・テキスト・csv ファイル（Mac は Word 文書も）をペットにドロップして「読む」の札を押してね。要点をまとめて、チャットでそのファイルについて続けて聞けます。答えるためにファイルの内容を Claude に送ります。"
+     "icon": "🛡️",
+     "title": "より安全に",
+     "body": "コピーした文章や置いたファイルを扱うときはウェブを使わないので、中に隠れた指示があっても内容が外に出ません。アップデートは同じ署名のものだけ入れ、新しい会話ボタンも増えました。"
     }
    ]
   },
