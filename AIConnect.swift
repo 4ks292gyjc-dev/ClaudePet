@@ -207,7 +207,10 @@ final class SetupPanel: NSPanel {
         let l = NSTextField(labelWithString: s); l.font = Theme.serif(17); l.textColor = Theme.text; return l
     }
     private func text(_ s: String, _ c: NSColor) -> NSTextField {
+        // 숫자와 단위(1분, 2~4번) 사이에서 줄이 갈리지 않게 보이지 않는 이음표를 넣음
+        let s = s.replacingOccurrences(of: #"(\d)(\p{Script=Hangul}|\p{Script=Han}|\p{Script=Hiragana})"#, with: "$1\u{2060}$2", options: .regularExpression)
         let l = NSTextField(wrappingLabelWithString: s); l.font = .systemFont(ofSize: 12.5); l.textColor = c
+        l.lineBreakStrategy = .hangulWordPriority   // 한국어를 글자 중간이 아니라 낱말 단위로 줄바꿈
         l.preferredMaxLayoutWidth = Self.width - 40; return l
     }
     private func step(_ n: Int, _ s: String) -> NSView {
@@ -221,7 +224,7 @@ final class SetupPanel: NSPanel {
     }
     private func button(_ s: String, _ a: Selector, primary: Bool) -> NSButton {
         let b = NSButton(title: s, target: self, action: a); b.bezelStyle = .rounded; b.controlSize = .regular
-        if primary { b.bezelColor = Theme.accent; b.keyEquivalent = "\r" }
+        if primary { b.bezelColor = Theme.accent; b.keyEquivalent = "\r" } else { b.refusesFirstResponder = true }   // 파란 포커스 테두리 없이
         return b
     }
     private func back() -> NSView {
