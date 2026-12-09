@@ -46,6 +46,7 @@ type Settings struct {
 	LaunchAtLogin    bool    `json:"launchAtLogin"`
 	ShowInFullScreen bool    `json:"showInFullScreen"`
 	LastVersion      string  `json:"lastVersion"` // 마지막으로 실행한 버전 (업데이트 뒤 새 기능 소개를 한 번 보여 주려고)
+	AI               string  `json:"ai"`          // 대화에 쓸 AI: "" Claude Code, "gemini", "groq" (키는 자격 증명 관리자에)
 }
 
 var firstRun = func() bool { _, err := os.Stat(settingsFile); return os.IsNotExist(err) }()
@@ -112,7 +113,7 @@ type langPack struct {
 }
 
 var languages [][2]string
-var assistantPrompt string
+var assistantPrompt, assistantPromptAPI string
 var packs = map[string]langPack{}
 
 func loadLines() {
@@ -122,6 +123,7 @@ func loadLines() {
 	}
 	_ = json.Unmarshal(raw["languages"], &languages)
 	_ = json.Unmarshal(raw["assistantPrompt"], &assistantPrompt)
+	_ = json.Unmarshal(raw["assistantPromptAPI"], &assistantPromptAPI)
 	for _, l := range languages {
 		var p langPack
 		if json.Unmarshal(raw[l[0]], &p) == nil {

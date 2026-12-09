@@ -13,7 +13,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -83,6 +82,7 @@ var (
 	chatField   uintptr
 	chatResults = make(chan chatResult, 8)
 	chatCopy    bool // 지금 받는 답을 다 받으면 클립보드에 넣을지
+	chatTurns   []aiTurn // Gemini·Groq 로 이어 가는 대화
 	setHwnd     uintptr
 	uiFont      uintptr
 	dpiK        = 1.0
@@ -152,6 +152,7 @@ func run(openSettings bool) {
 	registerClass("ClaudePetSettings", syscall.NewCallback(settingsProc), 0, 6)
 	registerClass("ClaudePetGuide", syscall.NewCallback(guideProc), 0, 6)
 	registerClass("ClaudePetWhatsNew", syscall.NewCallback(whatsNewProc), 0, chatBg)
+	registerClass("ClaudePetSetup", syscall.NewCallback(setupProc), 0, chatBg)
 
 	p := &Pet{dir: 1, speed: 60, lastTime: time.Now()}
 	pet = p
@@ -392,6 +393,7 @@ func showMenu() {
 		add(5, ui("sleep"))
 	}
 	pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
+	add(13, "🤖 "+ui("aiMenu"))
 	add(10, "📖 "+ui("guide"))
 	add(12, "👋 "+ui("welcome"))
 	if whatsNewSlides() != nil {
@@ -444,6 +446,8 @@ func showMenu() {
 		showWhatsNew()
 	case 12:
 		showWelcome()
+	case 13:
+		showSetup(setupChoose)
 	case 21, 22, 23, 24:
 		p.clip(clipKinds[id-21])
 	}
@@ -565,7 +569,7 @@ const (
 )
 
 // shown: 대화 기록에 보일 내 말, prompt: Claude 에게 실제로 보낼 글
-func ask(shown, prompt string, mode int) {
+func ask(shown, prompt string, mode int, images ...aiImage) {
 	if chatBusy {
 		return
 	}
@@ -574,6 +578,32 @@ func ask(shown, prompt string, mode int) {
 		chatFile = true
 	}
 	chatCopy = mode == modeClip
+	if p, key := aiCurrent(); p != nil { // Gemini·Groq 로 바로 (도구 없음)
+		appendChat("› " + shown + "\r\n\r\n")
+		chatThink, _, _ = pGetWindowTextLengthW.Call(chatOut)
+		appendChat("● " + ui("chatThinking"))
+		chatBusy = true
+		pInvalidateRect.Call(chatBtn, 0, 1)
+		var history []aiTurn
+		if mode != modeClip {
+			history = append(history, chatTurns...)
+		}
+		history = append(history, aiTurn{role: "user", text: prompt, images: images})
+		go func() {
+			s, code := aiSend(p, key, assistantPromptAPI, history)
+			onUI(func() {
+				if code == aiOK && mode != modeClip {
+					chatTurns = append(history, aiTurn{role: "assistant", text: s})
+				}
+				if code == aiBadKey {
+					showSetup(setupKey)
+				}
+			})
+			chatResults <- chatResult{stripMarkdown(aiErrText(code, s)), code == aiOK}
+			pPostMessageW.Call(chatHwnd, WM_CHATDONE, 0, 0)
+		}()
+		return
+	}
 	var sess []string
 	fresh := false
 	switch {
@@ -598,6 +628,9 @@ func ask(shown, prompt string, mode int) {
 	pInvalidateRect.Call(chatBtn, 0, 1)
 	go func() {
 		s, ok := runClaude(prompt, append(sess, tools...))
+		if _, found := findClaude(); !found { // Claude Code 가 없음 → 고르는 안내 창
+			onUI(func() { showSetup(setupChoose) })
+		}
 		if !ok && fresh { // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
 			onUI(func() { chatSession = "" })
 		}
@@ -623,7 +656,7 @@ func stripMarkdown(s string) string {
 
 // 지난 대화를 지우고 처음부터
 func resetChat() {
-	chatSession, chatFile = "", false
+	chatSession, chatFile, chatTurns = "", false, nil
 	if chatOut != 0 {
 		pSetWindowTextW.Call(chatOut, ptr(u16("")))
 		appendChat(ui("chatHello") + "\n" + ui("chatHint") + "\n\n")
@@ -639,11 +672,8 @@ func newUUID() string {
 
 // extra: 대화 이어 가기·도구 인자. 두 번째 값은 claude 가 잘 끝났는지
 func runClaude(msg string, extra []string) (string, bool) {
-	exe, err := exec.LookPath("claude")
-	if err != nil {
-		exe = filepath.Join(home, ".local", "bin", "claude.exe")
-	}
-	if _, err := os.Stat(exe); err != nil { // Claude Code 가 없음 → 오류 문구 대신 설치 안내
+	exe, found := findClaude()
+	if !found { // Claude Code 가 없음 → 오류 문구 대신 안내
 		return ui("needClaudeWin"), false
 	}
 	args := append([]string{"-p"}, extra...)

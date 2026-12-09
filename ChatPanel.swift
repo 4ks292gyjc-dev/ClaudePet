@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 
 // 펫 대화창: Claude 앱처럼 차분한 아이보리·테라코타 톤에 픽셀 펫 아바타. 라이트·다크 모드 따라감.
 // 메시지는 claude -p 로 보냄 (안내문은 lines.json 의 assistantPrompt). 일에 따라 도구를 나눠서,
@@ -6,6 +7,7 @@ import AppKit
 //   일반 대화 — 웹 검색·가져오기만
 //   클립보드 정리 — 도구 없이 한 번만 (대화 기록에도 안 남김). 결과를 다시 클립보드에 넣음
 //   파일 읽기 — 새 대화를 열고 펫 폴더 안 파일 읽기(Read)만. 그 대화가 이어지는 동안 웹은 꺼짐
+// 설정에서 Gemini·Groq 를 골랐으면 claude 대신 그 API 로 바로 보냄 (AIConnect.swift, 도구 없음).
 
 func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
     func c(_ v: UInt32) -> NSColor { NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
@@ -68,6 +70,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     private var session: String?   // 이어 가는 대화의 id (없으면 다음 말에 새로 엶)
     private var fileChat = false    // 파일을 읽은 대화라 웹 도구를 끔
     private let newButton = NSButton()
+    private var turns: [AI.Turn] = []   // Gemini·Groq 로 이어 가는 대화
+    var onNeedSetup: ((SetupPanel.Page) -> Void)?   // Claude Code 가 없거나 키가 틀려서 안내 창을 띄워야 할 때
     var busy = false { didSet { updateState() } }
     private let list = NSStackView()
     private let scroll = NSScrollView()
@@ -229,7 +233,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     @objc func newChat() {
         guard !busy else { return }
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        session = nil; fileChat = false
+        session = nil; fileChat = false; turns = []
         showEmpty(); updateState()
     }
 
@@ -260,14 +264,36 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         guard !busy else { return }
         DispatchQueue.global().async {
             let names = Reader.stage(urls)
+            var prompt = ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", ")), images: [AI.Image] = []
+            if let (p, _) = AI.current() { (prompt, images) = Self.inline(names, gemini: p.id == "gemini") }
             DispatchQueue.main.async {
                 guard !names.isEmpty else { return }
                 let shown = urls.prefix(Reader.maxFiles).map(\.lastPathComponent).joined(separator: ", ")
                 self.ask(shown: ui("readShown").replacingOccurrences(of: "%@", with: shown) + (urls.count > Reader.maxFiles ? "\n" + ui("readTooMany") : ""),
-                         prompt: ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", ")), mode: .file)
+                         prompt: prompt, mode: .file, images: images)
             }
         }
     }
+
+    // API 로 보낼 때는 파일 내용을 글에 담아 보냄 (그림은 Gemini 만 볼 수 있음)
+    static func inline(_ names: [String], gemini: Bool) -> (String, [AI.Image]) {
+        var body = "", images: [AI.Image] = [], left = 30_000   // shortcut: 모두 합쳐 3만 자까지만
+        let mimes = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"]
+        for n in names {
+            let u = petDir.appendingPathComponent(n), ext = u.pathExtension.lowercased()
+            if let m = mimes[ext] {
+                if gemini, let d = try? Data(contentsOf: u), d.count < 7_000_000 { images.append(.init(mime: m, data: d)) }
+                else { body += "\n[" + ui("aiImageSkip") + ": " + u.lastPathComponent + "]" }
+                continue
+            }
+            let t = ext == "pdf" ? (PDFDocument(url: u)?.string ?? "") : ((try? String(contentsOf: u, encoding: .utf8)) ?? "")
+            let part = String(t.prefix(max(0, left))); left -= part.count
+            body += "\n\n--- " + u.lastPathComponent + " ---\n" + part + "\n---"
+        }
+        return (ui("readPromptAPI") + " " + ui("clipGuard") + body, images)
+    }
+
+    func noteConnected(_ name: String) { addNote("✓ " + ui("setupConnected").replacingOccurrences(of: "%@", with: name)); updateState() }
 
     func controlTextDidChange(_ n: Notification) { updateState() }
 
@@ -276,7 +302,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         sendDot.fill = can ? Theme.accent : Theme.accent.withAlphaComponent(0.3)
         sendButton.isEnabled = can
         input.isEnabled = !busy
-        status.stringValue = busy ? ui("chatThinking") : ui(fileChat ? "chatReadyFile" : "chatReady")
+        status.stringValue = busy ? ui("chatThinking")
+            : AI.current().map { ui("chatReadyAI").replacingOccurrences(of: "%@", with: $0.0.name) } ?? ui(fileChat ? "chatReadyFile" : "chatReady")
         newButton.isEnabled = !busy
         avatar.bob = busy
         timer?.invalidate(); timer = nil
@@ -347,10 +374,26 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     }
 
     // shown: 내 말풍선에 보일 글, prompt: Claude 에게 실제로 보낼 글
-    func ask(shown: String, prompt: String, mode: Mode) {
+    func ask(shown: String, prompt: String, mode: Mode, images: [AI.Image] = []) {
         guard !busy else { return }
         if mode == .file { newChat(); fileChat = true }   // 파일은 새 대화에서 (앞의 대화 내용과 섞이지 않게)
         copyResult = mode == .clip
+        if let (p, key) = AI.current() {
+            addMessage(shown, mine: true); addMessage("", mine: false); busy = true
+            let history = (mode == .clip ? [] : turns) + [AI.Turn(role: "user", text: prompt, images: images)]
+            AI.send(p, key: key, system: langData["assistantPromptAPI"] as? String ?? "", turns: history) { [weak self] r in
+                guard let self else { return }
+                switch r {
+                case .success(let t):
+                    if mode != .clip { self.turns = history + [AI.Turn(role: "assistant", text: t)] }
+                    self.finish(t)
+                case .failure(let e):
+                    self.finish(e.message, problem: true)
+                    if e == .badKey { self.onNeedSetup?(.key) }
+                }
+            }
+            return
+        }
         // 대화 이어 가기: 처음엔 새 id 로 열고 그 뒤엔 그 id 로. 클립보드 정리는 기록 없이 한 번만.
         let sessionArgs: String
         if mode == .clip { sessionArgs = "--no-session-persistence" }
@@ -401,7 +444,11 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
                 // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
                 if fresh && (proc.terminationStatus != 0 || authFailed) { self.session = nil }
                 // Claude Code 가 없거나 로그인이 안 됐으면 오류 문구 대신 어떻게 하면 되는지 안내
-                if missing || authFailed { self.finish(ui(missing ? "needClaude" : "needLogin"), problem: true); return }
+                if missing || authFailed {
+                    self.finish(ui(missing ? "needClaude" : "needLogin"), problem: true)
+                    if missing { self.onNeedSetup?(.choose) }
+                    return
+                }
                 let text = (result ?? self.streamed).trimmingCharacters(in: .whitespacesAndNewlines)
                 self.finish(text.isEmpty ? e.trimmingCharacters(in: .whitespacesAndNewlines) : text)
             }
