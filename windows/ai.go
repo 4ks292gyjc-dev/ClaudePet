@@ -1,12 +1,13 @@
 package main
 
-// Claude Code 가 없는 사람을 위한 다른 AI (Gemini·Groq 무료 키) 연결. 맥판 AIConnect.swift 와 같은 동작.
-// 키는 사용자 자신의 것이라 윈도우 자격 증명 관리자에만 두고, 대화는 펫이 바로 API 로 보냄 (도구·웹 검색 없음).
+// Claude Code 가 없는 사람을 위한 무료 AI (Groq 무료 키) 연결. 맥판 AIConnect.swift 와 같은 동작.
+// 키는 사용자 자신의 것이라 윈도우 자격 증명 관리자에만 두고, 대화는 펫이 바로 API 로 보냄.
+// 일반 대화만 Groq 의 웹 검색(browser_search)을 켜고, 클립보드 정리·파일 대화는 도구 없이.
 // 작은 안내 창이 화면 오른쪽 위에 항상 위로 떠서, 브라우저에서 키를 만드는 동안에도 옆에 있음.
+// (Gemini 는 무료 키로 웹 검색이 안 돼서 뺐음)
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -20,32 +21,14 @@ import (
 	"unsafe"
 )
 
-type aiProvider struct {
-	id, name, keyPage string
-	models            []string // 앞에서부터 시도 (없어졌거나 한도가 찬 모델은 다음으로)
-	pattern           *regexp.Regexp
-}
+type aiProvider struct{ id, name, keyPage string }
 
-var aiProviders = []aiProvider{
-	{"gemini", "Gemini", "https://aistudio.google.com/apikey", []string{"gemini-3.8-flash", "gemini-3.5-flash-lite"}, regexp.MustCompile(`^AIza[0-9A-Za-z_\-]{30,}$`)},
-	{"groq", "Groq", "https://console.groq.com/keys", []string{"openai/gpt-oss-120b", "llama-3.3-70b-versatile"}, regexp.MustCompile(`^gsk_[0-9A-Za-z]{20,}$`)},
-}
+var groq = &aiProvider{"groq", "Groq", "https://console.groq.com/keys"}
+var groqKey = regexp.MustCompile(`^gsk_[0-9A-Za-z]{20,}$`)
 
 func providerByID(id string) *aiProvider {
-	for i := range aiProviders {
-		if aiProviders[i].id == id {
-			return &aiProviders[i]
-		}
-	}
-	return nil
-}
-
-// 복사한 글이 어느 서비스의 키 모양인지
-func providerForKey(k string) *aiProvider {
-	for i := range aiProviders {
-		if aiProviders[i].pattern.MatchString(k) {
-			return &aiProviders[i]
-		}
+	if id == groq.id {
+		return groq
 	}
 	return nil
 }
@@ -103,11 +86,7 @@ func aiCurrent() (*aiProvider, string) {
 }
 
 // MARK: 보내기
-type aiImage struct{ mime, data string } // data 는 base64
-type aiTurn struct {
-	role, text string // role: user / assistant
-	images     []aiImage
-}
+type aiTurn struct{ role, text string } // role: user / assistant
 
 const (
 	aiOK = iota
@@ -130,43 +109,55 @@ func aiErrText(code int, msg string) string {
 }
 
 var aiClient = &http.Client{Timeout: 90 * time.Second}
+var citeMark = regexp.MustCompile(`【[^】]*】`)
 
-// shortcut: 답을 다 받은 뒤 한 번에 보여 줌 (스트리밍 아님), 느리다는 말이 나오면 SSE 로
-func aiSend(p *aiProvider, key, system string, turns []aiTurn) (string, int) {
-	for _, model := range p.models {
-		var url string
-		var body any
-		hdr := map[string]string{"Content-Type": "application/json"}
-		if p.id == "gemini" {
-			url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
-			hdr["x-goog-api-key"] = key
-			var contents []map[string]any
-			for _, t := range turns {
-				role := "model"
-				if t.role == "user" {
-					role = "user"
-				}
-				parts := []map[string]any{{"text": t.text}}
-				for _, im := range t.images {
-					parts = append(parts, map[string]any{"inline_data": map[string]string{"mime_type": im.mime, "data": im.data}})
-				}
-				contents = append(contents, map[string]any{"role": role, "parts": parts})
-			}
-			body = map[string]any{"systemInstruction": map[string]any{"parts": []map[string]string{{"text": system}}}, "contents": contents}
-		} else {
-			url = "https://api.groq.com/openai/v1/chat/completions"
-			hdr["Authorization"] = "Bearer " + key
-			msgs := []map[string]string{{"role": "system", "content": system}}
-			for _, t := range turns {
-				msgs = append(msgs, map[string]string{"role": t.role, "content": t.text})
-			}
-			body = map[string]any{"model": model, "messages": msgs}
+// 무료 AI 는 시계가 없어서 지금 날짜·시각을 함께 보냄
+func aiSystemPrompt(web bool) string {
+	now := time.Now()
+	extra := assistantPromptNoWeb
+	if web {
+		extra = assistantPromptWeb
+	}
+	return assistantPromptAPI + " " + extra + " The user's local date and time now: " + now.Format("2006-01-02 Monday 15:04") + " (UTC" + now.Format("-07:00") + ")."
+}
+
+type aiTry struct {
+	model string
+	web   bool
+}
+
+// 앞에서부터 시도. 웹 검색은 gpt-oss 만 되고, 검색 한 번에 4천 토큰쯤 들어 무료 한도(분당 8천)에 잘 걸리니
+// 막히면 검색 없이 답함. 모델이 없어졌을 때도 다음으로.
+func aiTries(web bool) []aiTry {
+	t := []aiTry{{"openai/gpt-oss-120b", false}, {"llama-3.3-70b-versatile", false}}
+	if web {
+		t = append([]aiTry{{"openai/gpt-oss-120b", true}, {"openai/gpt-oss-20b", true}}, t...)
+	}
+	return t
+}
+
+// system 이 비어 있으면 기본 안내문. shortcut: 답을 다 받은 뒤 한 번에 보여 줌 (스트리밍 아님), 느리다는 말이 나오면 SSE 로
+func aiSend(key, system string, turns []aiTurn, web bool) (string, int) {
+	for _, t := range aiTries(web) {
+		sys := system
+		if sys == "" {
+			sys = aiSystemPrompt(t.web)
+		}
+		msgs := []map[string]string{{"role": "system", "content": sys}}
+		for _, tn := range turns {
+			msgs = append(msgs, map[string]string{"role": tn.role, "content": tn.text})
+		}
+		body := map[string]any{"model": t.model, "messages": msgs}
+		if t.web {
+			body["tools"] = []map[string]string{{"type": "browser_search"}}
+		}
+		if strings.HasPrefix(t.model, "openai/gpt-oss") {
+			body["reasoning_effort"] = "low" // 빨리, 토큰 덜 쓰게
 		}
 		raw, _ := json.Marshal(body)
-		req, _ := http.NewRequest("POST", url, bytes.NewReader(raw))
-		for k, v := range hdr {
-			req.Header.Set(k, v)
-		}
+		req, _ := http.NewRequest("POST", "https://api.groq.com/openai/v1/chat/completions", bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+key)
 		resp, err := aiClient.Do(req)
 		if err != nil {
 			return "", aiOffline
@@ -175,13 +166,6 @@ func aiSend(p *aiProvider, key, system string, turns []aiTurn) (string, int) {
 			Error struct {
 				Message string `json:"message"`
 			} `json:"error"`
-			Candidates []struct {
-				Content struct {
-					Parts []struct {
-						Text string `json:"text"`
-					} `json:"parts"`
-				} `json:"content"`
-			} `json:"candidates"`
 			Choices []struct {
 				Message struct {
 					Content string `json:"content"`
@@ -191,26 +175,21 @@ func aiSend(p *aiProvider, key, system string, turns []aiTurn) (string, int) {
 		_ = json.NewDecoder(resp.Body).Decode(&out)
 		resp.Body.Close()
 		code, msg := resp.StatusCode, out.Error.Message
-		// 모델이 없어졌거나 그 모델 한도가 찼으면 다음 모델로
-		if code == 404 || code == 429 || (code == 400 && strings.Contains(strings.ToLower(msg), "model") && !strings.Contains(msg, "API key")) {
-			continue
-		}
-		if code == 401 || code == 403 || strings.Contains(msg, "API key") {
+		if code == 401 || code == 403 || strings.Contains(strings.ToLower(msg), "api key") {
 			return "", aiBadKey
 		}
-		var text string
-		for _, c := range out.Candidates {
-			for _, pt := range c.Content.Parts {
-				text += pt.Text
-			}
-			break
+		// 한도·너무 큼·모델 없음, 또는 검색 쪽이 실패하면 다음 시도로
+		if code == 404 || code == 413 || code == 429 || (code == 400 && (t.web || strings.Contains(strings.ToLower(msg), "model"))) || (t.web && code >= 500) {
+			continue
 		}
+		text := ""
 		if len(out.Choices) > 0 {
 			text = out.Choices[0].Message.Content
 		}
-		if text = strings.TrimSpace(text); text == "" {
+		// 검색 답에 붙는 출처 표시(【1†L14-L21】)는 지움
+		if text = strings.TrimSpace(citeMark.ReplaceAllString(text, "")); text == "" {
 			if msg == "" {
-				msg = fmt.Sprintf("%s error %d", p.name, code)
+				msg = fmt.Sprintf("Groq error %d", code)
 			}
 			return msg, aiOther
 		}
@@ -219,25 +198,20 @@ func aiSend(p *aiProvider, key, system string, turns []aiTurn) (string, int) {
 	return "", aiLimit
 }
 
-// API 로 보낼 때는 파일 내용을 글에 담아 보냄 (그림·PDF 는 Gemini 만 볼 수 있음)
-func inlineFiles(names []string, gemini bool) (string, []aiImage) {
-	mimes := map[string]string{"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "pdf": "application/pdf"}
+// 무료 AI 는 파일을 직접 못 읽으니 내용을 글에 담아 보냄 (그림·PDF 는 못 읽음)
+func inlineFiles(names []string) string {
 	var body strings.Builder
-	var images []aiImage
-	left := 30000 // shortcut: 모두 합쳐 3만 자까지만
+	left := 30000 // shortcut: 모두 합쳐 3만 자까지만 (무료 한도가 분당 8천 토큰이라 길면 막힐 수 있음)
 	for _, n := range names {
 		path := filepath.Join(petDir, filepath.FromSlash(n))
 		base := filepath.Base(path)
-		b, err := os.ReadFile(path)
-		if err != nil {
+		switch extOf(path) {
+		case "png", "jpg", "jpeg", "gif", "webp", "pdf":
+			body.WriteString("\n[" + ui("aiImageSkip") + ": " + base + "]")
 			continue
 		}
-		if m, ok := mimes[extOf(path)]; ok {
-			if gemini && len(b) < 7_000_000 {
-				images = append(images, aiImage{m, base64.StdEncoding.EncodeToString(b)})
-			} else {
-				body.WriteString("\n[" + ui("aiImageSkip") + ": " + base + "]")
-			}
+		b, err := os.ReadFile(path)
+		if err != nil {
 			continue
 		}
 		t := []rune(string(b))
@@ -245,7 +219,7 @@ func inlineFiles(names []string, gemini bool) (string, []aiImage) {
 		left -= len(t)
 		body.WriteString("\n\n--- " + base + " ---\n" + string(t) + "\n---")
 	}
-	return ui("readPromptAPI") + " " + ui("clipGuard") + body.String(), images
+	return ui("readPromptAPI") + " " + ui("clipGuard") + body.String()
 }
 
 // Claude Code 가 깔려 있는지 (설치 직후엔 이 프로세스의 PATH 가 옛것이라 기본 설치 위치도 봄)
@@ -268,7 +242,7 @@ const (
 var (
 	setupHwnd, setupStatus, setupEdit uintptr
 	setupPage                         int
-	setupProv                         = &aiProviders[0]
+	setupProv                         = groq
 	setupLastClip                     string
 	setupStatusAccent                 bool
 	setupKids                         []uintptr
@@ -278,11 +252,6 @@ var (
 const setupW = 340
 
 func showSetup(page int) {
-	if page == setupKey {
-		if p := providerByID(settings.AI); p != nil {
-			setupProv = p
-		}
-	}
 	if setupHwnd == 0 {
 		k := dpiK
 		var wa RECT
@@ -350,14 +319,6 @@ func buildSetup(page int) {
 		button(ui("setupDone"), 412, m+20, 140, 30)
 	case setupKey:
 		label(ui("setupFree"), m, inner, setupTitleFont)
-		for i, p := range aiProviders { // 고른 서비스에 ● 표시
-			mark := "○ "
-			if &aiProviders[i] == setupProv {
-				mark = "● "
-			}
-			kid(child("BUTTON", mark+p.name, WS_TABSTOP, 0, m+i*96, y, 90, 28, setupHwnd, 420+i))
-		}
-		y += 38
 		step(1, ui("setupKeyStep1"))
 		button(strings.ReplaceAll(ui("setupOpenPage"), "%@", setupProv.name), 425, m+20, inner-20, 30)
 		step(2, ui("setupKeyStep2"+setupProv.name))
@@ -371,6 +332,7 @@ func buildSetup(page int) {
 	statusY := y
 	if page == setupKey {
 		y += 4
+		label(ui("setupSearchLimit"), m, inner, uiFont)
 		label(ui("setupPrivacy"), m, inner, uiFont)
 	}
 	if page != setupChoose {
@@ -430,11 +392,6 @@ func setupSay(s string, accent bool) {
 var setupShift float64
 var setupChecking bool
 
-// 무료 AI 는 시계가 없어서 지금 날짜·시각을 함께 보냄
-func aiSystemPrompt() string {
-	now := time.Now()
-	return assistantPromptAPI + " The user's local date and time now: " + now.Format("2006-01-02 Monday 15:04") + " (UTC" + now.Format("-07:00") + ")."
-}
 var pScreenToClient = user32.NewProc("ScreenToClient")
 
 // 키 모양의 글이 클립보드에 새로 들어오면 받아서 바로 확인
@@ -444,12 +401,7 @@ func checkClipKey() {
 		return
 	}
 	setupLastClip = s
-	if p := providerForKey(s); p != nil {
-		if p != setupProv { // 그쪽 화면으로 (다시 그린 화면이 클립보드 키를 받아 확인함)
-			setupProv = p
-			buildSetup(setupKey)
-			return
-		}
+	if groqKey.MatchString(s) {
 		pSetWindowTextW.Call(setupEdit, ptr(u16(s)))
 		connectKey()
 	}
@@ -463,17 +415,14 @@ func connectKey() {
 		pSetFocus.Call(setupEdit)
 		return
 	}
-	p := providerForKey(k)
-	if p == nil {
-		p = setupProv
-	}
+	p := setupProv
 	if setupChecking {
 		return
 	}
 	setupChecking = true
 	setupSay(ui("setupChecking"), false)
 	go func() {
-		_, code := aiSend(p, k, "Reply with the single word OK.", []aiTurn{{role: "user", text: "OK?"}})
+		_, code := aiSend(k, "Reply with the single word OK.", []aiTurn{{role: "user", text: "OK?"}}, false)
 		onUI(func() {
 			setupChecking = false
 			if code == aiOK || code == aiLimit { // 한도가 찼어도 키는 맞음
@@ -530,9 +479,6 @@ func setupProc(hwnd, msg, wp, lp uintptr) uintptr {
 			} else {
 				setupSay(ui("setupNoClaude"), true)
 			}
-		case id >= 420 && id < 420+len(aiProviders):
-			setupProv = &aiProviders[id-420]
-			buildSetup(setupKey)
 		case id == 425:
 			openURL(setupProv.keyPage)
 		case id == 432:

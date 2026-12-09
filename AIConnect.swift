@@ -1,23 +1,19 @@
 import AppKit
 import Security
 
-// Claude Code 가 없는 사람을 위한 다른 AI (Gemini·Groq 무료 키) 연결.
-// 키는 사용자 자신의 것이라 키체인에만 두고, 대화는 펫이 바로 API 로 보냄 (도구·웹 검색 없음).
+// Claude Code 가 없는 사람을 위한 무료 AI (Groq 무료 키) 연결.
+// 키는 사용자 자신의 것이라 키체인에만 두고, 대화는 펫이 바로 API 로 보냄.
+// 일반 대화만 Groq 의 웹 검색(browser_search)을 켜고, 클립보드 정리·파일 대화는 도구 없이 (남의 글에 숨은 지시로 내용이 밖으로 나가지 않게).
 // 작은 안내 창(SetupPanel)이 화면 오른쪽 위에 떠서, 브라우저에서 키를 만드는 동안에도 옆에 따라 있음.
+// (Gemini 는 무료 키로 웹 검색이 안 돼서 뺐음)
 
 struct AIProvider: Equatable {
     let id, name, keyPage: String
-    let models: [String]      // 앞에서부터 시도 (없어졌거나 한도가 찬 모델은 다음으로)
     let keyPattern: String
-    static let all = [
-        AIProvider(id: "gemini", name: "Gemini", keyPage: "https://aistudio.google.com/apikey",
-                   models: ["gemini-3.8-flash", "gemini-3.5-flash-lite"], keyPattern: #"^AIza[0-9A-Za-z_\-]{30,}$"#),
-        AIProvider(id: "groq", name: "Groq", keyPage: "https://console.groq.com/keys",
-                   models: ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"], keyPattern: #"^gsk_[0-9A-Za-z]{20,}$"#),
-    ]
-    static func byId(_ id: String) -> AIProvider? { all.first { $0.id == id } }
-    // 복사한 글이 어느 서비스의 키 모양인지
-    static func match(_ s: String) -> AIProvider? { all.first { s.range(of: $0.keyPattern, options: .regularExpression) != nil } }
+    static let groq = AIProvider(id: "groq", name: "Groq", keyPage: "https://console.groq.com/keys", keyPattern: #"^gsk_[0-9A-Za-z]{20,}$"#)
+    static func byId(_ id: String) -> AIProvider? { id == groq.id ? groq : nil }
+    // 복사한 글이 Groq 키 모양인지
+    static func match(_ s: String) -> AIProvider? { s.range(of: groq.keyPattern, options: .regularExpression) != nil ? groq : nil }
 }
 
 enum AIError: Error, Equatable {
@@ -33,14 +29,16 @@ enum AIError: Error, Equatable {
 }
 
 enum AI {
-    static func systemPrompt() -> String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd EEEE HH:mm"; f.locale = Locale(identifier: "en_US_POSIX")
-        return (langData["assistantPromptAPI"] as? String ?? "") + " The user's local date and time now: " + f.string(from: Date()) + " (" + TimeZone.current.identifier + ")."
-    }
-    struct Image { let mime: String; let data: Data }
-    struct Turn { var role: String; var text: String; var images: [Image] = [] }   // role: user / assistant
+    struct Turn { var role: String; var text: String }   // role: user / assistant
 
-    // 키체인 (서비스 이름은 펫 것만, 계정은 gemini / groq)
+    // 무료 AI 는 시계가 없어서 지금 날짜·시각을 함께 보냄
+    static func systemPrompt(web: Bool) -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd EEEE HH:mm"; f.locale = Locale(identifier: "en_US_POSIX")
+        return (langData["assistantPromptAPI"] as? String ?? "") + " " + (langData[web ? "assistantPromptWeb" : "assistantPromptNoWeb"] as? String ?? "")
+            + " The user's local date and time now: " + f.string(from: Date()) + " (" + TimeZone.current.identifier + ")."
+    }
+
+    // 키체인 (서비스 이름은 펫 것만, 계정은 groq)
     private static func query(_ id: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "ClaudePet AI key", kSecAttrAccount as String: id]
     }
@@ -62,26 +60,23 @@ enum AI {
         return (p, k)
     }
 
+    // 앞에서부터 시도. 웹 검색은 gpt-oss 만 되고, 검색 한 번에 4천 토큰쯤 들어 무료 한도(분당 8천)에 잘 걸리니
+    // 막히면 검색 없이 답함. 모델이 없어졌을 때도 다음으로.
+    static func attempts(web: Bool) -> [(model: String, web: Bool)] {
+        (web ? [("openai/gpt-oss-120b", true), ("openai/gpt-oss-20b", true)] : []) + [("openai/gpt-oss-120b", false), ("llama-3.3-70b-versatile", false)]
+    }
+
     // shortcut: 답을 다 받은 뒤 한 번에 보여 줌 (스트리밍 아님), 느리다는 말이 나오면 SSE 로
-    static func send(_ p: AIProvider, key: String, system: String, turns: [Turn], models: [String]? = nil,
+    static func send(key: String, turns: [Turn], web: Bool, system: String? = nil, tries: [(model: String, web: Bool)]? = nil,
                      done: @escaping (Result<String, AIError>) -> Void) {
-        let models = models ?? p.models
-        guard let model = models.first else { return DispatchQueue.main.async { done(.failure(.limit)) } }
-        var req: URLRequest
-        let body: [String: Any]
-        if p.id == "gemini" {
-            req = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
-            req.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-            body = ["systemInstruction": ["parts": [["text": system]]],
-                    "contents": turns.map { t in
-                        ["role": t.role == "user" ? "user" : "model",
-                         "parts": [["text": t.text]] + t.images.map { ["inline_data": ["mime_type": $0.mime, "data": $0.data.base64EncodedString()]] }]
-                    }]
-        } else {
-            req = URLRequest(url: URL(string: "https://api.groq.com/openai/v1/chat/completions")!)
-            req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-            body = ["model": model, "messages": [["role": "system", "content": system]] + turns.map { ["role": $0.role, "content": $0.text] }]
-        }
+        let tries = tries ?? attempts(web: web)
+        guard let t = tries.first else { return DispatchQueue.main.async { done(.failure(.limit)) } }
+        var req = URLRequest(url: URL(string: "https://api.groq.com/openai/v1/chat/completions")!)
+        req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        var body: [String: Any] = ["model": t.model,
+                                   "messages": [["role": "system", "content": system ?? systemPrompt(web: t.web)]] + turns.map { ["role": $0.role, "content": $0.text] }]
+        if t.web { body["tools"] = [["type": "browser_search"]] }
+        if t.model.hasPrefix("openai/gpt-oss") { body["reasoning_effort"] = "low" }   // 빨리, 토큰 덜 쓰게
         req.httpMethod = "POST"; req.timeoutInterval = 90
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -90,20 +85,15 @@ enum AI {
             let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             let msg = ((json["error"] as? [String: Any])?["message"] as? String) ?? ""
             if err != nil { return DispatchQueue.main.async { done(.failure(.offline)) } }
-            // 모델이 없어졌거나 그 모델 한도가 찼으면 다음 모델로
-            if code == 404 || code == 429 || (code == 400 && msg.lowercased().contains("model") && !msg.contains("API key")) {
-                return send(p, key: key, system: system, turns: turns, models: Array(models.dropFirst()), done: done)
+            if code == 401 || code == 403 || msg.contains("API Key") || msg.contains("API key") { return DispatchQueue.main.async { done(.failure(.badKey)) } }
+            // 한도·너무 큼·모델 없음, 또는 검색 쪽이 실패하면 다음 시도로
+            if code == 404 || code == 413 || code == 429 || (code == 400 && (t.web || msg.lowercased().contains("model"))) || (t.web && code >= 500) {
+                return send(key: key, turns: turns, web: web, system: system, tries: Array(tries.dropFirst()), done: done)
             }
-            if code == 401 || code == 403 || msg.contains("API key") { return DispatchQueue.main.async { done(.failure(.badKey)) } }
-            var text = ""
-            if p.id == "gemini" {
-                let parts = (((json["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any])?["parts"] as? [[String: Any]]) ?? []
-                text = parts.compactMap { $0["text"] as? String }.joined()
-            } else {
-                text = (((json["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String) ?? ""
-            }
-            let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            DispatchQueue.main.async { done(t.isEmpty ? .failure(.other(msg.isEmpty ? "\(p.name) error \(code)" : msg)) : .success(t)) }
+            let text = (((json["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? String) ?? ""
+            // 검색 답에 붙는 출처 표시(【1†L14-L21】)는 지움
+            let clean = text.replacingOccurrences(of: "【[^】]*】", with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+            DispatchQueue.main.async { done(clean.isEmpty ? .failure(.other(msg.isEmpty ? "Groq error \(code)" : msg)) : .success(clean)) }
         }.resume()
     }
 }
@@ -113,7 +103,7 @@ final class SetupPanel: NSPanel {
     enum Page { case choose, claude, key }
     var onConnected: ((String) -> Void)?
     private let stack = NSStackView()
-    private var provider = AIProvider.all[0]
+    private let provider = AIProvider.groq
     private let keyField = NSTextField()
     private let status = NSTextField(wrappingLabelWithString: "")
     private var watch: Timer?
@@ -145,7 +135,6 @@ final class SetupPanel: NSPanel {
     }
 
     func present(_ page: Page = .choose) {
-        if page == .key, let p = AIProvider.byId(settings.ai) { provider = p }
         show(page)
         if !placed, let v = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame {
             setFrameTopLeftPoint(NSPoint(x: v.maxX - frame.width - 20, y: v.maxY - 20)); placed = true
@@ -176,10 +165,6 @@ final class SetupPanel: NSPanel {
             add(status); add(back())
         case .key:
             add(title(ui("setupFree")))
-            let seg = NSSegmentedControl(labels: AIProvider.all.map(\.name), trackingMode: .selectOne, target: self, action: #selector(pick(_:)))
-            seg.selectedSegment = AIProvider.all.firstIndex(of: provider) ?? 0
-            seg.selectedSegmentBezelColor = Theme.accent
-            add(seg)
             add(step(1, ui("setupKeyStep1")))
             add(button(ui("setupOpenPage").replacingOccurrences(of: "%@", with: provider.name), #selector(openPage), primary: false), indent: true)
             add(step(2, ui("setupKeyStep2" + provider.name)))
@@ -190,6 +175,7 @@ final class SetupPanel: NSPanel {
             keyField.widthAnchor.constraint(equalToConstant: Self.width - 40 - 30 - 6 - connectB.intrinsicContentSize.width).isActive = true
             add(row, indent: true)
             add(status)
+            add(text(ui("setupSearchLimit"), Theme.text))
             let note = text(ui("setupPrivacy"), Theme.sub); note.font = .systemFont(ofSize: 11)
             add(note); add(back())
             // 복사만 하면 알아서 붙여 넣고 확인 (키 모양인 글만)
@@ -262,7 +248,6 @@ final class SetupPanel: NSPanel {
 
     // MARK: 동작
     @objc private func goBack() { show(.choose) }
-    @objc private func pick(_ s: NSSegmentedControl) { provider = AIProvider.all[s.selectedSegment]; show(.key) }
     @objc private func openPage() { NSWorkspace.shared.open(URL(string: provider.keyPage)!) }
 
     @objc private func copyCmd() {
@@ -288,19 +273,18 @@ final class SetupPanel: NSPanel {
     // 키 모양의 글이면 받아서 바로 확인
     private func take(_ s: String) -> Bool {
         let k = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let p = AIProvider.match(k) else { return false }
-        if p != provider { provider = p; show(.key); return true }   // 다른 서비스 키면 그쪽 화면으로 (그 화면이 클립보드 키를 받아 확인함)
+        guard AIProvider.match(k) != nil else { return false }
         keyField.stringValue = k; connect(); return true
     }
 
     @objc private func connect() {
         let k = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !k.isEmpty else { makeFirstResponder(keyField); return }
-        let p = AIProvider.match(k) ?? provider
+        let p = provider
         guard !checking else { return }
         checking = true
         say(ui("setupChecking"), Theme.sub)
-        AI.send(p, key: k, system: "Reply with the single word OK.", turns: [.init(role: "user", text: "OK?")]) { [weak self] r in
+        AI.send(key: k, turns: [.init(role: "user", text: "OK?")], web: false, system: "Reply with the single word OK.") { [weak self] r in
             guard let self else { return }
             self.checking = false
             switch r {

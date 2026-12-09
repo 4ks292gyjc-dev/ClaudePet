@@ -175,9 +175,8 @@ func (p *Pet) readFiles(files []string) {
 				s += "\n" + ui("readTooMany")
 			}
 			p.openChat()
-			if ai, _ := aiCurrent(); ai != nil { // Gemini·Groq 는 파일을 직접 못 읽으니 내용을 담아 보냄
-				prompt, images := inlineFiles(names, ai.id == "gemini")
-				ask(s, prompt, modeFile, images...)
+			if ai, _ := aiCurrent(); ai != nil { // 무료 AI 는 파일을 직접 못 읽으니 내용을 담아 보냄
+				ask(s, inlineFiles(names), modeFile)
 				return
 			}
 			ask(s, strings.ReplaceAll(ui("readPrompt"), "%@", strings.Join(names, ", ")), modeFile)

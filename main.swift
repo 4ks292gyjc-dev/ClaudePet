@@ -28,7 +28,7 @@ struct Settings: Codable {
     var axPrompted = false    // 손쉬운 사용 권한을 이미 한 번 물어봤는지
     var showInFullScreen = true
     var lastVersion = ""      // 마지막으로 실행한 버전 (업데이트 뒤 새 기능 소개를 한 번 보여 주려고)
-    var ai = ""               // 대화에 쓸 AI: "" Claude Code, "gemini", "groq" (키는 키체인에)
+    var ai = ""               // 대화에 쓸 AI: "" Claude Code, "groq" (키는 키체인에)
 
     static func load() -> Settings {
         // 파일에 없는 항목은 기본값으로 채움

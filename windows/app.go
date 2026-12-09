@@ -82,7 +82,7 @@ var (
 	chatField   uintptr
 	chatResults = make(chan chatResult, 8)
 	chatCopy    bool // 지금 받는 답을 다 받으면 클립보드에 넣을지
-	chatTurns   []aiTurn // Gemini·Groq 로 이어 가는 대화
+	chatTurns   []aiTurn // 무료 AI 로 이어 가는 대화
 	setHwnd     uintptr
 	uiFont      uintptr
 	dpiK        = 1.0
@@ -573,7 +573,7 @@ const (
 )
 
 // shown: 대화 기록에 보일 내 말, prompt: Claude 에게 실제로 보낼 글
-func ask(shown, prompt string, mode int, images ...aiImage) {
+func ask(shown, prompt string, mode int) {
 	if chatBusy {
 		return
 	}
@@ -582,7 +582,7 @@ func ask(shown, prompt string, mode int, images ...aiImage) {
 		chatFile = true
 	}
 	chatCopy = mode == modeClip
-	if p, key := aiCurrent(); p != nil { // Gemini·Groq 로 바로 (도구 없음)
+	if p, key := aiCurrent(); p != nil { // 무료 AI 로 바로 (웹 검색은 일반 대화만, 클립보드·파일 대화는 남의 글이 섞여 있어서 끔)
 		appendChat("› " + shown + "\r\n\r\n")
 		chatThink, _, _ = pGetWindowTextLengthW.Call(chatOut)
 		appendChat("● " + ui("chatThinking"))
@@ -592,9 +592,9 @@ func ask(shown, prompt string, mode int, images ...aiImage) {
 		if mode != modeClip {
 			history = append(history, chatTurns...)
 		}
-		history = append(history, aiTurn{role: "user", text: prompt, images: images})
+		history = append(history, aiTurn{role: "user", text: prompt})
 		go func() {
-			s, code := aiSend(p, key, aiSystemPrompt(), history)
+			s, code := aiSend(key, "", history, mode == modeChat && !chatFile)
 			onUI(func() {
 				if code == aiOK && mode != modeClip {
 					chatTurns = append(history, aiTurn{role: "assistant", text: s})

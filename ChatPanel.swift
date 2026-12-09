@@ -7,7 +7,7 @@ import PDFKit
 //   일반 대화 — 웹 검색·가져오기만
 //   클립보드 정리 — 도구 없이 한 번만 (대화 기록에도 안 남김). 결과를 다시 클립보드에 넣음
 //   파일 읽기 — 새 대화를 열고 펫 폴더 안 파일 읽기(Read)만. 그 대화가 이어지는 동안 웹은 꺼짐
-// 설정에서 Gemini·Groq 를 골랐으면 claude 대신 그 API 로 바로 보냄 (AIConnect.swift, 도구 없음).
+// 설정에서 무료 AI(Groq)를 골랐으면 claude 대신 그 API 로 바로 보냄 (AIConnect.swift, 일반 대화만 웹 검색).
 
 func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
     func c(_ v: UInt32) -> NSColor { NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
@@ -70,7 +70,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     private var session: String?   // 이어 가는 대화의 id (없으면 다음 말에 새로 엶)
     private var fileChat = false    // 파일을 읽은 대화라 웹 도구를 끔
     private let newButton = NSButton()
-    private var turns: [AI.Turn] = []   // Gemini·Groq 로 이어 가는 대화
+    private var turns: [AI.Turn] = []   // 무료 AI 로 이어 가는 대화
     var onNeedSetup: ((SetupPanel.Page) -> Void)?   // Claude Code 가 없거나 키가 틀려서 안내 창을 띄워야 할 때
     var busy = false { didSet { updateState() } }
     private let list = NSStackView()
@@ -264,33 +264,28 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         guard !busy else { return }
         DispatchQueue.global().async {
             let names = Reader.stage(urls)
-            var prompt = ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", ")), images: [AI.Image] = []
-            if let (p, _) = AI.current() { (prompt, images) = Self.inline(names, gemini: p.id == "gemini") }
+            var prompt = ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", "))
+            if AI.current() != nil { prompt = Self.inline(names) }
             DispatchQueue.main.async {
                 guard !names.isEmpty else { return }
                 let shown = urls.prefix(Reader.maxFiles).map(\.lastPathComponent).joined(separator: ", ")
                 self.ask(shown: ui("readShown").replacingOccurrences(of: "%@", with: shown) + (urls.count > Reader.maxFiles ? "\n" + ui("readTooMany") : ""),
-                         prompt: prompt, mode: .file, images: images)
+                         prompt: prompt, mode: .file)
             }
         }
     }
 
-    // API 로 보낼 때는 파일 내용을 글에 담아 보냄 (그림은 Gemini 만 볼 수 있음)
-    static func inline(_ names: [String], gemini: Bool) -> (String, [AI.Image]) {
-        var body = "", images: [AI.Image] = [], left = 30_000   // shortcut: 모두 합쳐 3만 자까지만
-        let mimes = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"]
+    // 무료 AI 는 파일을 직접 못 읽으니 내용을 글에 담아 보냄 (그림은 못 봄)
+    static func inline(_ names: [String]) -> String {
+        var body = "", left = 30_000   // shortcut: 모두 합쳐 3만 자까지만 (무료 한도가 분당 8천 토큰이라 길면 막힐 수 있음)
         for n in names {
             let u = petDir.appendingPathComponent(n), ext = u.pathExtension.lowercased()
-            if let m = mimes[ext] {
-                if gemini, let d = try? Data(contentsOf: u), d.count < 7_000_000 { images.append(.init(mime: m, data: d)) }
-                else { body += "\n[" + ui("aiImageSkip") + ": " + u.lastPathComponent + "]" }
-                continue
-            }
+            if ["png", "jpg", "jpeg", "gif", "webp"].contains(ext) { body += "\n[" + ui("aiImageSkip") + ": " + u.lastPathComponent + "]"; continue }
             let t = ext == "pdf" ? (PDFDocument(url: u)?.string ?? "") : ((try? String(contentsOf: u, encoding: .utf8)) ?? "")
             let part = String(t.prefix(max(0, left))); left -= part.count
             body += "\n\n--- " + u.lastPathComponent + " ---\n" + part + "\n---"
         }
-        return (ui("readPromptAPI") + " " + ui("clipGuard") + body, images)
+        return ui("readPromptAPI") + " " + ui("clipGuard") + body
     }
 
     func noteConnected(_ name: String) { addNote("✓ " + ui("setupConnected").replacingOccurrences(of: "%@", with: name)); updateState() }
@@ -303,7 +298,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         sendButton.isEnabled = can
         input.isEnabled = !busy
         status.stringValue = busy ? ui("chatThinking")
-            : AI.current().map { ui("chatReadyAI").replacingOccurrences(of: "%@", with: $0.0.name) } ?? ui(fileChat ? "chatReadyFile" : "chatReady")
+            : fileChat ? ui("chatReadyFile")
+            : AI.current().map { ui("chatReadyAI").replacingOccurrences(of: "%@", with: $0.0.name) } ?? ui("chatReady")
         newButton.isEnabled = !busy
         input.placeholderString = ui(AI.current() == nil ? "chatPlaceholder" : "chatPlaceholderAI")
         avatar.bob = busy
@@ -375,14 +371,15 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     }
 
     // shown: 내 말풍선에 보일 글, prompt: Claude 에게 실제로 보낼 글
-    func ask(shown: String, prompt: String, mode: Mode, images: [AI.Image] = []) {
+    func ask(shown: String, prompt: String, mode: Mode) {
         guard !busy else { return }
         if mode == .file { newChat(); fileChat = true }   // 파일은 새 대화에서 (앞의 대화 내용과 섞이지 않게)
         copyResult = mode == .clip
-        if let (p, key) = AI.current() {
+        if let (_, key) = AI.current() {
             addMessage(shown, mine: true); addMessage("", mine: false); busy = true
-            let history = (mode == .clip ? [] : turns) + [AI.Turn(role: "user", text: prompt, images: images)]
-            AI.send(p, key: key, system: AI.systemPrompt(), turns: history) { [weak self] r in
+            let history = (mode == .clip ? [] : turns) + [AI.Turn(role: "user", text: prompt)]
+            // 웹 검색은 일반 대화만 (클립보드·파일 대화는 남이 쓴 글이 섞여 있어서 끔)
+            AI.send(key: key, turns: history, web: mode == .chat && !fileChat) { [weak self] r in
                 guard let self else { return }
                 switch r {
                 case .success(let t):
