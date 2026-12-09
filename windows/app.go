@@ -81,7 +81,7 @@ var (
 	chatThink   uintptr // "생각하는 중" 줄이 시작하는 글자 위치 (답이 오면 그 자리를 답으로 바꿈)
 	chatBg      uintptr
 	chatField   uintptr
-	chatResults = make(chan string, 8)
+	chatResults = make(chan chatResult, 8)
 	chatCopy    bool // 지금 받는 답을 다 받으면 클립보드에 넣을지
 	setHwnd     uintptr
 	uiFont      uintptr
@@ -552,6 +552,11 @@ func sendChat() {
 	ask(msg, msg, modeChat)
 }
 
+type chatResult struct {
+	text string
+	ok   bool // claude 가 잘 끝났는지 (안내·오류 문구는 클립보드에 넣지 않음)
+}
+
 // 일에 따라 도구를 나눠서, 남이 쓴 글(복사한 글·놓은 파일)에 숨은 지시가 있어도 그 내용을 웹으로 내보낼 길이 없게 함
 const (
 	modeChat = iota // 웹 검색·가져오기만
@@ -596,7 +601,7 @@ func ask(shown, prompt string, mode int) {
 		if !ok && fresh { // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
 			onUI(func() { chatSession = "" })
 		}
-		chatResults <- stripMarkdown(s)
+		chatResults <- chatResult{stripMarkdown(s), ok}
 		pPostMessageW.Call(chatHwnd, WM_CHATDONE, 0, 0)
 	}()
 }
@@ -638,6 +643,9 @@ func runClaude(msg string, extra []string) (string, bool) {
 	if err != nil {
 		exe = filepath.Join(home, ".local", "bin", "claude.exe")
 	}
+	if _, err := os.Stat(exe); err != nil { // Claude Code 가 없음 → 오류 문구 대신 설치 안내
+		return ui("needClaudeWin"), false
+	}
 	args := append([]string{"-p"}, extra...)
 	// 도구는 ask 의 mode 대로. Read 는 작업 폴더인 펫 폴더 안만 묻지 않고 읽고, 밖은 권한이 없어 막힘.
 	// 다른 도구가 있으면 Bash curl 을 시도하다 막히거나 하위 에이전트를 띄워 느려짐.
@@ -657,11 +665,13 @@ func runClaude(msg string, extra []string) (string, bool) {
 		return "Couldn't run claude: " + err.Error(), false
 	}
 	var result, streamed string
+	authFailed := false
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 1<<20), 16<<20)
 	for sc.Scan() {
 		var ev struct {
 			Type   string
+			Error  string
 			Result string
 			Event  struct {
 				ContentBlock struct{ Type string } `json:"content_block"`
@@ -670,6 +680,9 @@ func runClaude(msg string, extra []string) (string, bool) {
 		}
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
 			continue
+		}
+		if ev.Error == "authentication_failed" { // 로그인 안 됨
+			authFailed = true
 		}
 		switch {
 		case ev.Type == "result":
@@ -684,6 +697,9 @@ func runClaude(msg string, extra []string) (string, bool) {
 		}
 	}
 	runErr := cmd.Wait()
+	if authFailed {
+		return ui("needLogin"), false
+	}
 	ok := runErr == nil
 	if s := strings.TrimSpace(result); s != "" {
 		return s, ok
@@ -715,8 +731,9 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case WM_CHATDONE:
 		for {
 			select {
-			case s := <-chatResults:
-				if chatCopy && s != "" && !strings.HasPrefix(s, "Couldn't run claude") && setClipboard(s) {
+			case r := <-chatResults:
+				s := r.text
+				if chatCopy && r.ok && s != "" && setClipboard(s) {
 					s += "\n\n✓ " + ui("clipCopied")
 				}
 				chatCopy = false

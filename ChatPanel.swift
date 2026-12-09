@@ -372,7 +372,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe(), inp = Pipe()
         p.standardOutput = out; p.standardError = err; p.standardInput = inp
-        var buf = Data(), result: String?
+        var buf = Data(), result: String?, authFailed = false
         streamed = ""
         out.fileHandleForReading.readabilityHandler = { [weak self] h in
             let chunk = h.availableData
@@ -381,6 +381,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
             while let nl = buf.firstIndex(of: 10) {
                 let line = buf[buf.startIndex..<nl]; buf.removeSubrange(buf.startIndex...nl)
                 guard let d = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
+                if d["error"] as? String == "authentication_failed" { authFailed = true }   // 로그인 안 됨
                 if d["type"] as? String == "result" { result = d["result"] as? String; continue }
                 guard let ev = d["event"] as? [String: Any] else { continue }
                 let block = ev["content_block"] as? [String: Any], delta = ev["delta"] as? [String: Any]
@@ -392,12 +393,15 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         }
         let fresh = sessionArgs.hasPrefix("--session-id")
         p.terminationHandler = { [weak self] proc in
-            // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
-            if fresh && proc.terminationStatus != 0 { DispatchQueue.main.async { self?.session = nil } }
             out.fileHandleForReading.readabilityHandler = nil
             let e = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let missing = proc.terminationStatus == 127   // 셸이 claude 명령을 못 찾음 (Claude Code 가 없음)
             DispatchQueue.main.async {
                 guard let self else { return }
+                // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
+                if fresh && (proc.terminationStatus != 0 || authFailed) { self.session = nil }
+                // Claude Code 가 없거나 로그인이 안 됐으면 오류 문구 대신 어떻게 하면 되는지 안내
+                if missing || authFailed { self.finish(ui(missing ? "needClaude" : "needLogin"), problem: true); return }
                 let text = (result ?? self.streamed).trimmingCharacters(in: .whitespacesAndNewlines)
                 self.finish(text.isEmpty ? e.trimmingCharacters(in: .whitespacesAndNewlines) : text)
             }
@@ -416,7 +420,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     }
 
     // 다 받으면 마크다운 링크·굵게를 살려서 다시 씀 (링크는 눌러서 열림)
-    private func finish(_ text: String) {
+    private func finish(_ text: String, problem: Bool = false) {
         if let r = reply {
             let md = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))).map { NSMutableAttributedString($0) }
                 ?? NSMutableAttributedString(string: text)
@@ -430,7 +434,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
             r.attributedStringValue = md
         }
         thinkingRow = nil; reply = nil
-        let copied = copyResult && !text.isEmpty && !text.hasPrefix("Couldn't run claude")
+        let copied = copyResult && !problem && !text.isEmpty && !text.hasPrefix("Couldn't run claude")
         if copied {
             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
             addNote("✓ " + ui("clipCopied"))
