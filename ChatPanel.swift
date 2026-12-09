@@ -1,8 +1,11 @@
 import AppKit
 
 // 펫 대화창: Claude 앱처럼 차분한 아이보리·테라코타 톤에 픽셀 펫 아바타. 라이트·다크 모드 따라감.
-// 메시지는 claude -p 로 보냄 (웹 검색·가져오기, 펫 폴더 안 파일 읽기만 허용, 안내문은 lines.json 의 assistantPrompt).
-// 입력칸 위 칩: 클립보드 글을 요약·번역·다듬기·맞춤법 해서 결과를 다시 클립보드에 넣음.
+// 메시지는 claude -p 로 보냄 (안내문은 lines.json 의 assistantPrompt). 일에 따라 도구를 나눠서,
+// 남이 쓴 글(복사한 글·놓은 파일)에 숨은 지시가 있어도 그 내용을 웹으로 내보낼 길이 없게 함:
+//   일반 대화 — 웹 검색·가져오기만
+//   클립보드 정리 — 도구 없이 한 번만 (대화 기록에도 안 남김). 결과를 다시 클립보드에 넣음
+//   파일 읽기 — 새 대화를 열고 펫 폴더 안 파일 읽기(Read)만. 그 대화가 이어지는 동안 웹은 꺼짐
 
 func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
     func c(_ v: UInt32) -> NSColor { NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
@@ -61,7 +64,10 @@ final class Fill: NSView {
 
 final class ChatPanel: NSPanel, NSTextFieldDelegate {
     let input = NSTextField()
-    var started = false
+    enum Mode { case chat, clip, file }
+    private var session: String?   // 이어 가는 대화의 id (없으면 다음 말에 새로 엶)
+    private var fileChat = false    // 파일을 읽은 대화라 웹 도구를 끔
+    private let newButton = NSButton()
     var busy = false { didSet { updateState() } }
     private let list = NSStackView()
     private let scroll = NSScrollView()
@@ -76,7 +82,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     private var timer: Timer?
     private let clipRow = NSStackView()
     private var clipButtons: [NSButton] = []
-    private var copyResult = false   // 지금 받는 답을 다 받으면 클립보드에 넣을지
+    private var copyResult = false   // 지금 받는 답을 다 받으면 클립보드에 넣을지 (클립보드 정리)
     static let clipKinds = ["Summary", "Translate", "Polish", "Fix"]
 
     init() {
@@ -103,6 +109,13 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         let titles = NSStackView(views: [name, status]); titles.orientation = .vertical; titles.alignment = .leading; titles.spacing = 0
         let header = NSStackView(views: [avatar, titles]); header.spacing = 10
         let sep = Fill(Theme.line, radius: 0)
+        // 새 대화: 지난 대화를 지우고 처음부터 (파일 대화였으면 웹 검색도 다시 켜짐)
+        newButton.isBordered = false; newButton.target = self; newButton.action = #selector(newChat)
+        newButton.image = NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: ui("newChat"))?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+        newButton.contentTintColor = Theme.sub; newButton.toolTip = ui("newChat")
+        newButton.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(newButton)
 
         // 메시지 목록
         list.orientation = .vertical; list.alignment = .leading; list.spacing = 14
@@ -144,6 +157,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
             avatar.widthAnchor.constraint(equalToConstant: 30), avatar.heightAnchor.constraint(equalToConstant: 22),
             header.topAnchor.constraint(equalTo: root.topAnchor, constant: 30),
             header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            newButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            newButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             sep.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 12),
             sep.leadingAnchor.constraint(equalTo: root.leadingAnchor), sep.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             sep.heightAnchor.constraint(equalToConstant: 1),
@@ -211,7 +226,15 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     }
 
     // 언어를 바꾸면 칩 글자도 바꿈
+    @objc func newChat() {
+        guard !busy else { return }
+        list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        session = nil; fileChat = false
+        showEmpty(); updateState()
+    }
+
     func relabel() {
+        newButton.toolTip = ui("newChat")
         for (b, k) in zip(clipButtons, Self.clipKinds) {
             b.title = ui("clip" + k)
             b.attributedTitle = NSAttributedString(string: b.title, attributes: [.foregroundColor: Theme.text, .font: NSFont.systemFont(ofSize: 12)])
@@ -228,7 +251,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         text = String(text.prefix(30_000))   // shortcut: 아주 긴 글은 앞 3만 자만, 필요하면 나눠 보내기로
         let preview = text.count > 60 ? text.prefix(60) + "…" : Substring(text)
         ask(shown: ui("clip" + kind) + "\n“" + preview.replacingOccurrences(of: "\n", with: " ") + "”",
-            prompt: ui("clipPrompt" + kind) + "\n\n---\n" + text + "\n---", copy: true)
+            prompt: ui("clipPrompt" + kind) + " " + ui("clipGuard") + "\n\n---\n" + text + "\n---", mode: .clip)
         return true
     }
 
@@ -241,7 +264,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
                 guard !names.isEmpty else { return }
                 let shown = urls.prefix(Reader.maxFiles).map(\.lastPathComponent).joined(separator: ", ")
                 self.ask(shown: ui("readShown").replacingOccurrences(of: "%@", with: shown) + (urls.count > Reader.maxFiles ? "\n" + ui("readTooMany") : ""),
-                         prompt: ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", ")), copy: false)
+                         prompt: ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", ")), mode: .file)
             }
         }
     }
@@ -253,7 +276,8 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         sendDot.fill = can ? Theme.accent : Theme.accent.withAlphaComponent(0.3)
         sendButton.isEnabled = can
         input.isEnabled = !busy
-        status.stringValue = busy ? ui("chatThinking") : ui("chatReady")
+        status.stringValue = busy ? ui("chatThinking") : ui(fileChat ? "chatReadyFile" : "chatReady")
+        newButton.isEnabled = !busy
         avatar.bob = busy
         timer?.invalidate(); timer = nil
         if busy {
@@ -319,25 +343,31 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         let msg = input.stringValue.trimmingCharacters(in: .whitespaces)
         guard !msg.isEmpty, !busy else { return }
         input.stringValue = ""
-        ask(shown: msg, prompt: msg, copy: false)
+        ask(shown: msg, prompt: msg, mode: .chat)
     }
 
     // shown: 내 말풍선에 보일 글, prompt: Claude 에게 실제로 보낼 글
-    func ask(shown: String, prompt: String, copy: Bool) {
+    func ask(shown: String, prompt: String, mode: Mode) {
         guard !busy else { return }
-        copyResult = copy
+        if mode == .file { newChat(); fileChat = true }   // 파일은 새 대화에서 (앞의 대화 내용과 섞이지 않게)
+        copyResult = mode == .clip
+        // 대화 이어 가기: 처음엔 새 id 로 열고 그 뒤엔 그 id 로. 클립보드 정리는 기록 없이 한 번만.
+        let sessionArgs: String
+        if mode == .clip { sessionArgs = "--no-session-persistence" }
+        else if let s = session { sessionArgs = "--resume " + s }
+        else { let s = UUID().uuidString.lowercased(); session = s; sessionArgs = "--session-id " + s }
+        let tools = mode == .clip ? "--tools ''" : fileChat ? "--tools Read" : "--tools WebSearch,WebFetch --allowedTools WebSearch WebFetch"
         addMessage(shown, mine: true)
         addMessage("", mine: false)   // 생각 중 표시 (펫이 통통 + 점)
         busy = true
         let p = Process()
         // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 표준 입력으로 넘김 (셸 해석 없고 긴 글도 됨).
-        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘, 놓은 파일을 읽을 Read 만 둠 (안내문은 lines.json 의 assistantPrompt).
-        // Read 는 작업 폴더(펫 폴더) 안만 묻지 않고 읽고, 밖은 권한이 없어 막힘.
+        // 도구는 위 Mode 대로. Read 는 작업 폴더(펫 폴더) 안만 묻지 않고 읽고, 밖은 권한이 없어 막힘.
         // 다른 도구가 있으면 Bash curl 을 시도하다 막히거나, 하위 에이전트를 띄워 7초쯤 더 걸렸음.
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // 빠르게: 가벼운 haiku 모델, MCP 서버·설정·플러그인 안 불러옴 (시작만 3초 넘게 걸렸음).
         // 답은 stream-json 으로 받아 써지는 대로 보여 줌.
-        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")--model haiku --strict-mcp-config --setting-sources '' --tools WebSearch,WebFetch,Read --allowedTools WebSearch WebFetch --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
+        p.arguments = ["-lc", "claude -p \(sessionArgs) --model haiku --strict-mcp-config --setting-sources '' \(tools) --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
                        "zsh", langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
         let out = Pipe(), err = Pipe(), inp = Pipe()
@@ -360,7 +390,10 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
                 }
             }
         }
-        p.terminationHandler = { [weak self] _ in
+        let fresh = sessionArgs.hasPrefix("--session-id")
+        p.terminationHandler = { [weak self] proc in
+            // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
+            if fresh && proc.terminationStatus != 0 { DispatchQueue.main.async { self?.session = nil } }
             out.fileHandleForReading.readabilityHandler = nil
             let e = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             DispatchQueue.main.async {
@@ -403,7 +436,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
             addNote("✓ " + ui("clipCopied"))
         }
         copyResult = false
-        started = true; busy = false
+        busy = false
         if copied { status.stringValue = ui("clipCopied") }
         makeFirstResponder(input)
     }

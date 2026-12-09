@@ -78,9 +78,18 @@ func ui(_ key: String) -> String {
 }
 
 // MARK: - 훅 설치
-func installHooks() {
+// 설정 파일이 있는데 읽을 수 없으면 (JSON 이 깨졌거나) 건드리지 않고 false. 덮어쓰면 권한 규칙 등이 사라짐.
+@discardableResult
+func installHooks() -> Bool {
     let url = home.appendingPathComponent(".claude/settings.json")
-    var s = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
+    var s: [String: Any] = [:]
+    if FileManager.default.fileExists(atPath: url.path) {
+        guard let d = try? Data(contentsOf: url), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+            print("Can't read \(url.path) (is it valid JSON?). Left it unchanged.")
+            return false
+        }
+        s = j
+    }
     var hooks = s["hooks"] as? [String: Any] ?? [:]
     let events = ["UserPromptSubmit": "working", "PreToolUse": "working", "Notification": "waiting", "Stop": "done"]
     for (ev, state) in events {
@@ -99,9 +108,10 @@ func installHooks() {
     if FileManager.default.fileExists(atPath: url.path), !FileManager.default.fileExists(atPath: bak.path) {
         try? FileManager.default.copyItem(at: url, to: bak)
     }
-    let data = try! JSONSerialization.data(withJSONObject: s, options: [.prettyPrinted, .sortedKeys])
-    try! data.write(to: url)
+    guard let data = try? JSONSerialization.data(withJSONObject: s, options: [.prettyPrinted, .sortedKeys]),
+          (try? data.write(to: url, options: .atomic)) != nil else { return false }
     print("Claude Code hooks installed in \(url.path)")
+    return true
 }
 
 enum Mood: String { case idle, working, waiting, done }
@@ -1834,12 +1844,11 @@ final class SettingsWindow: NSWindow {
     }
 
     @objc func installHooksClicked() {
-        installHooks()
-        hookStatus.stringValue = ui("hooksDone")
+        hookStatus.stringValue = ui(installHooks() ? "hooksDone" : "hooksFailed")
     }
 }
 
-if CommandLine.arguments.contains("--install-hooks") { installHooks(); exit(0) }
+if CommandLine.arguments.contains("--install-hooks") { exit(installHooks() ? 0 : 1) }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)  // Dock 아이콘 없이
 let pet = Pet()

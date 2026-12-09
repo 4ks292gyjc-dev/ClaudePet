@@ -99,7 +99,7 @@ func (p *Pet) clip(kind string) {
 		preview = string(pr[:60]) + "…"
 	}
 	p.openChat()
-	ask(ui("clip"+kind)+"\n“"+preview+"”", ui("clipPrompt"+kind)+"\n\n---\n"+text+"\n---", true)
+	ask(ui("clip"+kind)+"\n“"+preview+"”", ui("clipPrompt"+kind)+" "+ui("clipGuard")+"\n\n---\n"+text+"\n---", modeClip)
 }
 
 // MARK: 파일 읽기
@@ -175,7 +175,7 @@ func (p *Pet) readFiles(files []string) {
 				s += "\n" + ui("readTooMany")
 			}
 			p.openChat()
-			ask(s, strings.ReplaceAll(ui("readPrompt"), "%@", strings.Join(names, ", ")), false)
+			ask(s, strings.ReplaceAll(ui("readPrompt"), "%@", strings.Join(names, ", ")), modeFile)
 		})
 	}()
 }

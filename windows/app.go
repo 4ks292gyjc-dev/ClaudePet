@@ -7,6 +7,8 @@ package main
 import (
 	"bufio"
 	"bytes"
+	crand "crypto/rand"
+	"fmt"
 	"encoding/json"
 	"math"
 	"os"
@@ -72,7 +74,8 @@ var (
 	chatOut     uintptr
 	chatIn      uintptr
 	chatBtn     uintptr
-	chatStarted bool
+	chatSession string // 이어 가는 대화의 id (없으면 다음 말에 새로 엶)
+	chatFile    bool   // 파일을 읽은 대화라 웹 도구를 끔. 대화창을 닫으면 새 대화로 돌아감
 	chatBusy    bool
 	chatPlaced  bool
 	chatThink   uintptr // "생각하는 중" 줄이 시작하는 글자 위치 (답이 오면 그 자리를 답으로 바꿈)
@@ -546,23 +549,54 @@ func sendChat() {
 		return
 	}
 	pSetWindowTextW.Call(chatIn, ptr(u16("")))
-	ask(msg, msg, false)
+	ask(msg, msg, modeChat)
 }
 
-// shown: 대화 기록에 보일 내 말, prompt: Claude 에게 실제로 보낼 글, toClip: 답을 클립보드에 넣을지
-func ask(shown, prompt string, toClip bool) {
+// 일에 따라 도구를 나눠서, 남이 쓴 글(복사한 글·놓은 파일)에 숨은 지시가 있어도 그 내용을 웹으로 내보낼 길이 없게 함
+const (
+	modeChat = iota // 웹 검색·가져오기만
+	modeClip        // 도구 없이 한 번만 (대화 기록에도 안 남김), 답을 클립보드에 넣음
+	modeFile        // 새 대화를 열고 펫 폴더 안 파일 읽기(Read)만. 그 대화가 이어지는 동안 웹은 꺼짐
+)
+
+// shown: 대화 기록에 보일 내 말, prompt: Claude 에게 실제로 보낼 글
+func ask(shown, prompt string, mode int) {
 	if chatBusy {
 		return
 	}
-	chatCopy = toClip
+	if mode == modeFile { // 파일은 새 대화에서 (앞의 대화 내용과 섞이지 않게)
+		resetChat()
+		chatFile = true
+	}
+	chatCopy = mode == modeClip
+	var sess []string
+	fresh := false
+	switch {
+	case mode == modeClip:
+		sess = []string{"--no-session-persistence"}
+	case chatSession != "":
+		sess = []string{"--resume", chatSession}
+	default:
+		chatSession, fresh = newUUID(), true
+		sess = []string{"--session-id", chatSession}
+	}
+	tools := []string{"--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch", "WebFetch"}
+	if mode == modeClip {
+		tools = []string{"--tools", ""}
+	} else if chatFile {
+		tools = []string{"--tools", "Read"}
+	}
 	appendChat("› " + shown + "\r\n\r\n")
 	chatThink, _, _ = pGetWindowTextLengthW.Call(chatOut)
 	appendChat("● " + ui("chatThinking"))
 	chatBusy = true
 	pInvalidateRect.Call(chatBtn, 0, 1)
-	cont := chatStarted
 	go func() {
-		chatResults <- stripMarkdown(runClaude(prompt, cont))
+		s, ok := runClaude(prompt, append(sess, tools...))
+		if !ok && fresh { // 첫 말이 실패하면 그 id 의 대화가 안 생겼으니 다음 말에 새로 엶
+			onUI(func() { chatSession = "" })
+		}
+		chatResults <- stripMarkdown(s)
 		pPostMessageW.Call(chatHwnd, WM_CHATDONE, 0, 0)
 	}()
 }
@@ -582,21 +616,35 @@ func stripMarkdown(s string) string {
 	return strings.ReplaceAll(mdLink.ReplaceAllString(s, "$1"), "**", "")
 }
 
-func runClaude(msg string, cont bool) string {
+// 지난 대화를 지우고 처음부터
+func resetChat() {
+	chatSession, chatFile = "", false
+	if chatOut != 0 {
+		pSetWindowTextW.Call(chatOut, ptr(u16("")))
+		appendChat(ui("chatHello") + "\n" + ui("chatHint") + "\n\n")
+	}
+}
+
+func newUUID() string {
+	b := make([]byte, 16)
+	_, _ = crand.Read(b)
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// extra: 대화 이어 가기·도구 인자. 두 번째 값은 claude 가 잘 끝났는지
+func runClaude(msg string, extra []string) (string, bool) {
 	exe, err := exec.LookPath("claude")
 	if err != nil {
 		exe = filepath.Join(home, ".local", "bin", "claude.exe")
 	}
-	args := []string{"-p"}
-	if cont {
-		args = append(args, "--continue")
-	}
-	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘, 놓은 파일을 읽을 Read 만 둠 (Read 는 작업 폴더인 펫 폴더 안만 묻지 않고 읽음).
+	args := append([]string{"-p"}, extra...)
+	// 도구는 ask 의 mode 대로. Read 는 작업 폴더인 펫 폴더 안만 묻지 않고 읽고, 밖은 권한이 없어 막힘.
 	// 다른 도구가 있으면 Bash curl 을 시도하다 막히거나 하위 에이전트를 띄워 느려짐.
 	// 빠르게: haiku 모델, MCP 서버·설정 안 불러옴. 답은 stream-json 으로 받아 써지는 대로 보여 줌.
 	// 메시지는 표준 입력으로 넘김 (명령줄 길이 제한 3만 자를 넘는 긴 글도 됨).
-	args = append(args, "--model", "haiku", "--strict-mcp-config", "--setting-sources", "", "--tools", "WebSearch,WebFetch,Read",
-		"--allowedTools", "WebSearch", "WebFetch", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+	args = append(args, "--model", "haiku", "--strict-mcp-config", "--setting-sources", "",
+		"--output-format", "stream-json", "--include-partial-messages", "--verbose",
 		"--append-system-prompt", assistantPrompt)
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = petDir // 펫 대화는 이 폴더의 세션으로 분리
@@ -606,7 +654,7 @@ func runClaude(msg string, cont bool) string {
 	cmd.Stderr = &errb
 	stdout, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
-		return "Couldn't run claude: " + err.Error()
+		return "Couldn't run claude: " + err.Error(), false
 	}
 	var result, streamed string
 	sc := bufio.NewScanner(stdout)
@@ -636,19 +684,20 @@ func runClaude(msg string, cont bool) string {
 		}
 	}
 	runErr := cmd.Wait()
+	ok := runErr == nil
 	if s := strings.TrimSpace(result); s != "" {
-		return s
+		return s, ok
 	}
 	if s := strings.TrimSpace(streamed); s != "" {
-		return s
+		return s, ok
 	}
 	if s := strings.TrimSpace(errb.String()); s != "" {
-		return s
+		return s, false
 	}
 	if runErr != nil {
-		return "Couldn't run claude: " + runErr.Error()
+		return "Couldn't run claude: " + runErr.Error(), false
 	}
-	return ""
+	return "", ok
 }
 
 func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
@@ -672,7 +721,7 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 				}
 				chatCopy = false
 				setReply(s + "\n\n")
-				chatStarted, chatBusy = true, false
+				chatBusy = false
 				pInvalidateRect.Call(chatBtn, 0, 1)
 				continue
 			default:
@@ -682,6 +731,9 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 		return 0
 	case WM_CLOSE:
 		pShowWindow.Call(hwnd, SW_HIDE)
+		if chatFile && !chatBusy { // 파일 대화는 닫으면 끝 (다시 열면 웹 검색이 되는 새 대화)
+			resetChat()
+		}
 		return 0
 	case WM_PAINT:
 		paintChat(hwnd)

@@ -2,6 +2,19 @@
 // 버전과 저장소는 빌드할 때 Info.plist 에 들어감 (CFBundleShortVersionString, ClaudePetRepo).
 import AppKit
 import CryptoKit
+import Security
+
+// 새 앱이 지금 앱과 같은 서명자인지: 지금 앱의 지정 요건(ClaudePet 인증서)을 새 앱이 만족해야 함.
+// 해시 확인만으론 릴리스 자체가 바꿔치기되면 못 막음. 인증서 개인 키는 Actions 비밀값에만 있음.
+// 개발용 ad-hoc 빌드는 요건이 자기 해시라 업데이트가 항상 거절됨 (릴리스 빌드는 CI 가 인증서 서명을 확인).
+func signedLikeMe(_ app: URL) -> Bool {
+    var me: SecCode?, meStatic: SecStaticCode?, req: SecRequirement?, other: SecStaticCode?
+    guard SecCodeCopySelf([], &me) == errSecSuccess, let me,
+          SecCodeCopyStaticCode(me, [], &meStatic) == errSecSuccess, let meStatic,
+          SecCodeCopyDesignatedRequirement(meStatic, [], &req) == errSecSuccess, let req,
+          SecStaticCodeCreateWithPath(app as CFURL, [], &other) == errSecSuccess, let other else { return false }
+    return SecStaticCodeCheckValidity(other, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate), req) == errSecSuccess
+}
 
 let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
 let updateRepo = Bundle.main.infoDictionary?["ClaudePetRepo"] as? String ?? ""
@@ -92,6 +105,7 @@ final class Updater {
                 guard unzip.terminationStatus == 0,
                       let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
                       info["CFBundleShortVersionString"] as? String == r.version else { throw NSError(domain: "ClaudePet", code: 2) }
+                guard signedLikeMe(newApp) else { throw NSError(domain: "ClaudePet", code: 3) }
 
                 // 이 앱이 종료되길 기다렸다가 바꿔 끼우고 다시 실행하는 작은 스크립트
                 let script = tmp.appendingPathComponent("swap.sh")

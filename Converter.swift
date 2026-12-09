@@ -84,7 +84,8 @@ enum Reader {
         clear()
         try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         var names: [String] = []
-        for (i, u) in urls.filter({ readable($0.pathExtension) }).prefix(maxFiles).enumerated() {
+        // 바로가기(심볼릭 링크)는 원본을 복사 (링크째 두면 Claude 가 펫 폴더 밖이라 못 읽음)
+        for (i, u) in urls.map({ $0.resolvingSymlinksInPath() }).filter({ readable($0.pathExtension) }).prefix(maxFiles).enumerated() {
             let text = viaText.contains(u.pathExtension.lowercased())
             var name = u.lastPathComponent + (text ? ".txt" : "")
             if FileManager.default.fileExists(atPath: inbox.appendingPathComponent(name).path) { name = "\(i + 1)-" + name }   // 다른 폴더의 같은 이름
