@@ -428,6 +428,13 @@ func setupSay(s string, accent bool) {
 }
 
 var setupShift float64
+var setupChecking bool
+
+// 무료 AI 는 시계가 없어서 지금 날짜·시각을 함께 보냄
+func aiSystemPrompt() string {
+	now := time.Now()
+	return assistantPromptAPI + " The user's local date and time now: " + now.Format("2006-01-02 Monday 15:04") + " (UTC" + now.Format("-07:00") + ")."
+}
 var pScreenToClient = user32.NewProc("ScreenToClient")
 
 // 키 모양의 글이 클립보드에 새로 들어오면 받아서 바로 확인
@@ -438,10 +445,10 @@ func checkClipKey() {
 	}
 	setupLastClip = s
 	if p := providerForKey(s); p != nil {
-		if p != setupProv {
+		if p != setupProv { // 그쪽 화면으로 (다시 그린 화면이 클립보드 키를 받아 확인함)
 			setupProv = p
 			buildSetup(setupKey)
-			setupLastClip = s
+			return
 		}
 		pSetWindowTextW.Call(setupEdit, ptr(u16(s)))
 		connectKey()
@@ -460,10 +467,15 @@ func connectKey() {
 	if p == nil {
 		p = setupProv
 	}
+	if setupChecking {
+		return
+	}
+	setupChecking = true
 	setupSay(ui("setupChecking"), false)
 	go func() {
 		_, code := aiSend(p, k, "Reply with the single word OK.", []aiTurn{{role: "user", text: "OK?"}})
 		onUI(func() {
+			setupChecking = false
 			if code == aiOK || code == aiLimit { // 한도가 찼어도 키는 맞음
 				if !saveAIKey(p.id, k) {
 					setupSay("Couldn't save the key.", true)

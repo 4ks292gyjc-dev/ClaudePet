@@ -1581,7 +1581,8 @@
    "setupChecking": "Checking the key…",
    "setupConnected": "%@ connected! Ask me in the chat.",
    "setupBadKey": "That key doesn't work. Make sure you copied the whole key.",
-   "setupPrivacy": "The key is stored safely on this computer only. Free keys may let the service use what you send to improve it, so be careful with sensitive documents. Free AI can't search the web."
+   "setupPrivacy": "The key is stored safely on this computer only. Free keys may let the service use what you send to improve it, so be careful with sensitive documents. Free AI can't search the web.",
+   "chatPlaceholderAI": "Ask anything…"
   },
   "guide": [
    {
@@ -3391,7 +3392,8 @@
    "setupChecking": "키를 확인하는 중…",
    "setupConnected": "%@ 연결됐어요! 대화창에서 물어보세요.",
    "setupBadKey": "키가 맞지 않아요. 키 전체를 복사했는지 확인해 주세요.",
-   "setupPrivacy": "키는 이 컴퓨터에만 안전하게 저장돼요. 무료 키는 보낸 내용이 서비스 개선에 쓰일 수 있으니 민감한 문서는 조심하세요. 무료 AI는 웹 검색을 못 해요."
+   "setupPrivacy": "키는 이 컴퓨터에만 안전하게 저장돼요. 무료 키는 보낸 내용이 서비스 개선에 쓰일 수 있으니 민감한 문서는 조심하세요. 무료 AI는 웹 검색을 못 해요.",
+   "chatPlaceholderAI": "무엇이든 물어보세요…"
   },
   "guide": [
    {
@@ -5105,7 +5107,8 @@
    "setupChecking": "キーを確認中…",
    "setupConnected": "%@ に接続しました！チャットで聞いてね。",
    "setupBadKey": "キーが正しくありません。キー全体をコピーしたか確認してね。",
-   "setupPrivacy": "キーはこのパソコンにだけ安全に保存されます。無料キーは送った内容がサービス改善に使われることがあるので、機密文書には注意してね。無料 AI はウェブ検索ができません。"
+   "setupPrivacy": "キーはこのパソコンにだけ安全に保存されます。無料キーは送った内容がサービス改善に使われることがあるので、機密文書には注意してね。無料 AI はウェブ検索ができません。",
+   "chatPlaceholderAI": "なんでも聞いてね…"
   },
   "guide": [
    {

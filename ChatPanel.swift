@@ -305,6 +305,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         status.stringValue = busy ? ui("chatThinking")
             : AI.current().map { ui("chatReadyAI").replacingOccurrences(of: "%@", with: $0.0.name) } ?? ui(fileChat ? "chatReadyFile" : "chatReady")
         newButton.isEnabled = !busy
+        input.placeholderString = ui(AI.current() == nil ? "chatPlaceholder" : "chatPlaceholderAI")
         avatar.bob = busy
         timer?.invalidate(); timer = nil
         if busy {
@@ -381,7 +382,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         if let (p, key) = AI.current() {
             addMessage(shown, mine: true); addMessage("", mine: false); busy = true
             let history = (mode == .clip ? [] : turns) + [AI.Turn(role: "user", text: prompt, images: images)]
-            AI.send(p, key: key, system: langData["assistantPromptAPI"] as? String ?? "", turns: history) { [weak self] r in
+            AI.send(p, key: key, system: AI.systemPrompt(), turns: history) { [weak self] r in
                 guard let self else { return }
                 switch r {
                 case .success(let t):

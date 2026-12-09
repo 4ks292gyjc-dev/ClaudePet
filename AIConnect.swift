@@ -33,6 +33,10 @@ enum AIError: Error, Equatable {
 }
 
 enum AI {
+    static func systemPrompt() -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd EEEE HH:mm"; f.locale = Locale(identifier: "en_US_POSIX")
+        return (langData["assistantPromptAPI"] as? String ?? "") + " The user's local date and time now: " + f.string(from: Date()) + " (" + TimeZone.current.identifier + ")."
+    }
     struct Image { let mime: String; let data: Data }
     struct Turn { var role: String; var text: String; var images: [Image] = [] }   // role: user / assistant
 
@@ -115,6 +119,7 @@ final class SetupPanel: NSPanel {
     private var watch: Timer?
     private var lastChange = 0
     private var placed = false
+    private var checking = false
     static let width: CGFloat = 320
 
     init() {
@@ -284,7 +289,7 @@ final class SetupPanel: NSPanel {
     private func take(_ s: String) -> Bool {
         let k = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let p = AIProvider.match(k) else { return false }
-        if p != provider { provider = p; show(.key) }   // 다른 서비스 키면 그쪽으로 바꿔서
+        if p != provider { provider = p; show(.key); return true }   // 다른 서비스 키면 그쪽 화면으로 (그 화면이 클립보드 키를 받아 확인함)
         keyField.stringValue = k; connect(); return true
     }
 
@@ -292,9 +297,12 @@ final class SetupPanel: NSPanel {
         let k = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !k.isEmpty else { makeFirstResponder(keyField); return }
         let p = AIProvider.match(k) ?? provider
+        guard !checking else { return }
+        checking = true
         say(ui("setupChecking"), Theme.sub)
         AI.send(p, key: k, system: "Reply with the single word OK.", turns: [.init(role: "user", text: "OK?")]) { [weak self] r in
             guard let self else { return }
+            self.checking = false
             switch r {
             case .success, .failure(.limit):   // 한도가 찼어도 키는 맞음
                 AI.saveKey(k, for: p.id); settings.ai = p.id; settings.save()

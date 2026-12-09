@@ -468,10 +468,14 @@ func (p *Pet) openChat() {
 		chatOut = child("EDIT", "", WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL, 0, 8, 8, 340, 240, chatHwnd, 10)
 		chatIn = child("EDIT", "", ES_AUTOHSCROLL|WS_TABSTOP, 0, 8, 256, 270, 26, chatHwnd, 11)
 		chatBtn = child("BUTTON", ui("send"), BS_OWNERDRAW|WS_TABSTOP, 0, 284, 256, 64, 26, chatHwnd, 1)
-		pSendMessageW.Call(chatIn, EM_SETCUEBANNER, 1, ptr(u16(ui("chatPlaceholder"))))
 		appendChat(ui("chatHello") + "\n" + ui("chatHint") + "\n\n")
 		layoutChat()
 	}
+	cue := "chatPlaceholder"
+	if p, _ := aiCurrent(); p != nil {
+		cue = "chatPlaceholderAI"
+	}
+	pSendMessageW.Call(chatIn, EM_SETCUEBANNER, 1, ptr(u16(ui(cue))))
 	// 처음 열 때만 펫 근처에 둠. 그 뒤엔 사용자가 옮긴 자리 유지 (펫을 누를 때마다 순간이동하던 문제)
 	if !chatPlaced {
 		x := clamp(p.x-float64(w)/2, 0, p.screenW-float64(w))
@@ -590,7 +594,7 @@ func ask(shown, prompt string, mode int, images ...aiImage) {
 		}
 		history = append(history, aiTurn{role: "user", text: prompt, images: images})
 		go func() {
-			s, code := aiSend(p, key, assistantPromptAPI, history)
+			s, code := aiSend(p, key, aiSystemPrompt(), history)
 			onUI(func() {
 				if code == aiOK && mode != modeClip {
 					chatTurns = append(history, aiTurn{role: "assistant", text: s})
