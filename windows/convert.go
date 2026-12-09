@@ -183,10 +183,19 @@ func (p *Pet) dropped(files []string) {
 	if len(files) == 0 {
 		return
 	}
-	ts := convTargets(files[0])
-	if len(ts) == 0 {
+	// 읽을 수 있는 파일이면 맨 앞에 '읽기' 팻말, 뒤로 바꿀 형식들
+	ts, read := convTargets(files[0]), isReadable(files[0])
+	if len(ts) == 0 && !read {
 		p.say(ui("convertNone"), 150)
 		return
+	}
+	askKey := "convertAsk"
+	if read {
+		ts = append([]string{readSign}, ts...)
+		askKey = "dropAsk"
+		if len(ts) == 1 {
+			askKey = "readAsk"
+		}
 	}
 	p.pick = &Pick{files: files, exts: ts, since: p.t, chosen: -1}
 	p.act = actPresent
@@ -194,7 +203,7 @@ func (p *Pet) dropped(files []string) {
 	p.walkTarget = nil
 	p.vx = 0
 	p.climb, p.hangSeg = nil, nil
-	p.say(ui("convertAsk"), 60*20)
+	p.say(ui(askKey), 60*20)
 }
 
 func (p *Pet) choose(i int) {
@@ -206,6 +215,11 @@ func (p *Pet) choose(i int) {
 	p.act = actIdle
 	p.lookOverride = nil
 	p.squashUntil = p.t + 6
+	if pk.exts[i] == readSign {
+		p.bubbleUntil = 0
+		p.readFiles(pk.files)
+		return
+	}
 	p.startConvert(pk.files, pk.exts[i])
 }
 

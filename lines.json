@@ -1514,7 +1514,30 @@
    "chatThinking": "Thinking…",
    "chatReady": "Ready · web search on",
    "chatSearching": "Looking it up on the web…",
-   "chatWriting": "Writing…"
+   "chatWriting": "Writing…",
+   "clip": "Tidy clipboard",
+   "clipLabel": "Clipboard",
+   "clipSummary": "Summarize",
+   "clipTranslate": "Translate",
+   "clipPolish": "Polish",
+   "clipFix": "Fix spelling",
+   "clipEmpty": "Your clipboard has no text. Copy something first!",
+   "clipCopied": "Copied to your clipboard · just paste it",
+   "clipPromptSummary": "Summarize the text below in a few short lines. Output only the summary.",
+   "clipPromptTranslate": "Translate the text below. If it is mostly English, translate it into natural Korean; otherwise translate it into natural English. Output only the translation.",
+   "clipPromptPolish": "Rewrite the text below so it reads clearly and politely, ready to send at work. Keep its meaning and language. Output only the rewritten text.",
+   "clipPromptFix": "Fix spelling, grammar and spacing in the text below without changing its wording or meaning. Output only the corrected text.",
+   "signRead": "READ",
+   "dropAsk": "Read it, or convert it?",
+   "readAsk": "Shall I read it?",
+   "readShown": "📄 Read and summarize %@",
+   "readPrompt": "Use the Read tool to open these files in the inbox folder: %@. Summarize the key points in a few short lines. Answer my follow-up questions from these files.",
+   "readTooMany": "I read the first 5 files.",
+   "whatsNew": "What's new",
+   "whatsNewTag": "NEW IN V%@",
+   "next": "Next",
+   "back": "Back",
+   "gotIt": "Got it"
   },
   "guide": [
    {
@@ -1584,6 +1607,24 @@
      },
      {
       "text": "Answers take a few seconds to half a minute."
+     }
+    ]
+   },
+   {
+    "title": "🗂️ Work helpers",
+    "items": [
+     {
+      "text": "Tidy clipboard — copy some text, then choose Summarize, Translate, Polish or Fix spelling from the menu (or the buttons under the chat box on Mac). The result replaces your clipboard, ready to paste."
+     },
+     {
+      "text": "Read files — drop a PDF, image, txt, md or csv file on the pet and tap the READ sign. It summarizes the file and you can ask follow-up questions in chat."
+     },
+     {
+      "text": "Word files (doc, docx, rtf, odt) can be read too.",
+      "os": "mac"
+     },
+     {
+      "text": "Files you read are copied to ~/.claude-pet/inbox and removed the next time the pet starts or reads another file. Their contents are sent to Claude to answer."
      }
     ]
    },
@@ -1712,7 +1753,27 @@
      }
     ]
    }
-  ]
+  ],
+  "whatsNew": {
+   "version": "1.5.0",
+   "slides": [
+    {
+     "icon": "✨",
+     "title": "Your pet can help at work now",
+     "body": "Two new helpers for everyday office tasks. Take a quick look — it's three pages."
+    },
+    {
+     "icon": "📋",
+     "title": "Tidy your clipboard",
+     "body": "Copy some text, then pick Summarize, Translate, Polish or Fix spelling — from the pet's menu (Tidy clipboard) or the buttons under the chat box. The result goes straight back to your clipboard, so just paste."
+    },
+    {
+     "icon": "📄",
+     "title": "Drop a file, get the gist",
+     "body": "Drop a PDF, image, text or csv file (and Word files on Mac) on the pet and tap the READ sign. It sums up the key points, and you can keep asking about the file in chat. The file's contents are sent to Claude to answer."
+    }
+   ]
+  }
  },
  "ko": {
   "lines": {
@@ -3182,7 +3243,30 @@
    "chatThinking": "생각하는 중…",
    "chatReady": "준비됨 · 웹 검색 사용",
    "chatSearching": "웹에서 찾아보는 중…",
-   "chatWriting": "답 쓰는 중…"
+   "chatWriting": "답 쓰는 중…",
+   "clip": "클립보드 정리",
+   "clipLabel": "클립보드",
+   "clipSummary": "요약",
+   "clipTranslate": "번역",
+   "clipPolish": "다듬기",
+   "clipFix": "맞춤법",
+   "clipEmpty": "클립보드에 글이 없어요. 먼저 복사해 주세요!",
+   "clipCopied": "클립보드에 넣었어요 · 붙여넣기만 하면 돼요",
+   "clipPromptSummary": "아래 글을 짧은 몇 줄로 요약해 줘. 요약만 써 줘.",
+   "clipPromptTranslate": "아래 글을 번역해 줘. 주로 한국어면 자연스러운 영어로, 그 밖의 언어면 자연스러운 한국어로. 번역문만 써 줘.",
+   "clipPromptPolish": "아래 글을 업무용으로 바로 보낼 수 있게 명확하고 정중하게 다듬어 줘. 뜻과 언어는 그대로. 다듬은 글만 써 줘.",
+   "clipPromptFix": "아래 글의 맞춤법·띄어쓰기·문법만 고쳐 줘. 표현과 뜻은 바꾸지 마. 고친 글만 써 줘.",
+   "signRead": "읽기",
+   "dropAsk": "읽어 줄까, 바꿔 줄까?",
+   "readAsk": "읽어 줄까?",
+   "readShown": "📄 %@ 읽고 요약해 줘",
+   "readPrompt": "Read 도구로 inbox 폴더의 이 파일들을 열어 줘: %@. 핵심을 짧은 몇 줄로 요약해 줘. 이어지는 질문에는 이 파일 내용을 바탕으로 답해 줘.",
+   "readTooMany": "앞의 파일 5개만 읽었어요.",
+   "whatsNew": "새 기능",
+   "whatsNewTag": "V%@ 새 기능",
+   "next": "다음",
+   "back": "이전",
+   "gotIt": "시작하기"
   },
   "guide": [
    {
@@ -3252,6 +3336,24 @@
      },
      {
       "text": "답이 오기까지 몇 초에서 30초쯤 걸려요."
+     }
+    ]
+   },
+   {
+    "title": "🗂️ 업무 도우미",
+    "items": [
+     {
+      "text": "클립보드 정리 — 글을 복사한 뒤 메뉴에서 요약 · 번역 · 다듬기 · 맞춤법을 고르세요(맥은 대화창 아래 버튼도 있어요). 결과가 클립보드에 들어가서 바로 붙여넣을 수 있어요."
+     },
+     {
+      "text": "파일 읽기 — PDF, 이미지, txt, md, csv 파일을 펫에 끌어다 놓고 ‘읽기’ 팻말을 누르세요. 파일을 요약해 주고, 대화창에서 이어서 물어볼 수 있어요."
+     },
+     {
+      "text": "워드 문서(doc, docx, rtf, odt)도 읽을 수 있어요.",
+      "os": "mac"
+     },
+     {
+      "text": "읽은 파일은 ~/.claude-pet/inbox 에 복사됐다가 펫을 다시 켜거나 다른 파일을 읽을 때 지워져요. 답을 만들려고 파일 내용을 Claude에게 보내요."
      }
     ]
    },
@@ -3380,7 +3482,27 @@
      }
     ]
    }
-  ]
+  ],
+  "whatsNew": {
+   "version": "1.5.0",
+   "slides": [
+    {
+     "icon": "✨",
+     "title": "이제 업무도 도와줄게요",
+     "body": "매일 하는 사무 일을 덜어 줄 기능 두 가지가 생겼어요. 세 장이면 다 볼 수 있어요."
+    },
+    {
+     "icon": "📋",
+     "title": "클립보드 정리",
+     "body": "글을 복사한 뒤 펫 메뉴의 ‘클립보드 정리’나 대화창 아래 버튼에서 요약 · 번역 · 다듬기 · 맞춤법을 고르세요. 결과가 바로 클립보드에 들어가서 붙여넣기만 하면 돼요."
+    },
+    {
+     "icon": "📄",
+     "title": "파일을 놓으면 핵심만",
+     "body": "PDF · 이미지 · 텍스트 · csv 파일(맥은 워드 문서도)을 펫에 끌어다 놓고 ‘읽기’ 팻말을 누르세요. 핵심을 요약해 주고, 대화창에서 그 파일에 대해 계속 물어볼 수 있어요. 답을 만들려고 파일 내용을 Claude에게 보내요."
+    }
+   ]
+  }
  },
  "ja": {
   "lines": {
@@ -4754,7 +4876,30 @@
    "chatThinking": "考え中…",
    "chatReady": "準備完了 · ウェブ検索あり",
    "chatSearching": "ウェブで調べ中…",
-   "chatWriting": "書いてるよ…"
+   "chatWriting": "書いてるよ…",
+   "clip": "クリップボード整理",
+   "clipLabel": "クリップボード",
+   "clipSummary": "要約",
+   "clipTranslate": "翻訳",
+   "clipPolish": "整える",
+   "clipFix": "誤字チェック",
+   "clipEmpty": "クリップボードに文字がないよ。先にコピーしてね！",
+   "clipCopied": "クリップボードに入れたよ · 貼り付けるだけ",
+   "clipPromptSummary": "下の文章を短い数行に要約して。要約だけを書いて。",
+   "clipPromptTranslate": "下の文章を翻訳して。主に日本語なら自然な英語に、それ以外の言語なら自然な日本語に。訳文だけを書いて。",
+   "clipPromptPolish": "下の文章を、仕事でそのまま送れるように分かりやすく丁寧に整えて。意味と言語はそのまま。整えた文章だけを書いて。",
+   "clipPromptFix": "下の文章の誤字・脱字・文法だけを直して。表現と意味は変えないで。直した文章だけを書いて。",
+   "signRead": "読む",
+   "dropAsk": "読む？それとも変換する？",
+   "readAsk": "読んでみる？",
+   "readShown": "📄 %@ を読んで要約して",
+   "readPrompt": "Read ツールで inbox フォルダのこのファイルを開いて: %@。要点を短い数行に要約して。続く質問にはこのファイルの内容をもとに答えて。",
+   "readTooMany": "最初の5ファイルだけ読んだよ。",
+   "whatsNew": "新機能",
+   "whatsNewTag": "V%@ の新機能",
+   "next": "次へ",
+   "back": "戻る",
+   "gotIt": "はじめる"
   },
   "guide": [
    {
@@ -4824,6 +4969,24 @@
      },
      {
       "text": "答えが出るまで数秒〜30秒ほどかかります。"
+     }
+    ]
+   },
+   {
+    "title": "🗂️ お仕事ヘルパー",
+    "items": [
+     {
+      "text": "クリップボード整理 — 文章をコピーしてから、メニューで要約・翻訳・整える・誤字チェックを選んでね（Mac はチャット欄の下のボタンも）。結果がクリップボードに入るので、すぐ貼り付けられます。"
+     },
+     {
+      "text": "ファイルを読む — PDF・画像・txt・md・csv ファイルをペットにドロップして「読む」の札を押してね。要約してくれて、チャットで続けて質問できます。"
+     },
+     {
+      "text": "Word 文書（doc、docx、rtf、odt）も読めます。",
+      "os": "mac"
+     },
+     {
+      "text": "読んだファイルは ~/.claude-pet/inbox にコピーされ、次にペットを起動したときか別のファイルを読むときに消えます。答えるためにファイルの内容を Claude に送ります。"
      }
     ]
    },
@@ -4952,6 +5115,26 @@
      }
     ]
    }
-  ]
+  ],
+  "whatsNew": {
+   "version": "1.5.0",
+   "slides": [
+    {
+     "icon": "✨",
+     "title": "お仕事も手伝えるようになったよ",
+     "body": "毎日の事務作業を楽にする機能がふたつ増えました。3ページで全部見られます。"
+    },
+    {
+     "icon": "📋",
+     "title": "クリップボード整理",
+     "body": "文章をコピーしてから、ペットのメニューの「クリップボード整理」かチャット欄の下のボタンで、要約・翻訳・整える・誤字チェックを選んでね。結果はそのままクリップボードに入るので、貼り付けるだけ。"
+    },
+    {
+     "icon": "📄",
+     "title": "ファイルを置くと要点だけ",
+     "body": "PDF・画像・テキスト・csv ファイル（Mac は Word 文書も）をペットにドロップして「読む」の札を押してね。要点をまとめて、チャットでそのファイルについて続けて聞けます。答えるためにファイルの内容を Claude に送ります。"
+    }
+   ]
+  }
  }
 }

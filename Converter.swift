@@ -65,3 +65,41 @@ enum Converter {
         do { try p.run() } catch { done(nil, "convertFailed") }
     }
 }
+
+// 펫에 놓은 파일을 Claude 가 읽게 준비. Claude 는 작업 폴더(펫 폴더) 안만 읽을 수 있어서 inbox 로 복사함.
+// 워드 문서는 Read 가 못 읽어 내장 textutil 로 글만 뽑아 둠. inbox 는 다음에 읽을 때와 펫을 켤 때 비움.
+enum Reader {
+    static let direct = ["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "md", "csv", "tsv", "json", "log", "xml", "html", "htm", "yaml", "yml"]
+    static let viaText = ["doc", "docx", "rtf", "odt"]
+    static let maxFiles = 5
+    static let readSign = "@read"   // 형식 팻말 사이에 끼는 읽기 팻말 표시
+    static let inbox = petDir.appendingPathComponent("inbox")
+
+    static func readable(_ ext: String) -> Bool { let e = ext.lowercased(); return direct.contains(e) || viaText.contains(e) }
+
+    static func clear() { try? FileManager.default.removeItem(at: inbox) }
+
+    // inbox 에 넣은 파일들의 펫 폴더 기준 경로 (예: inbox/보고서.pdf)
+    static func stage(_ urls: [URL]) -> [String] {
+        clear()
+        try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        var names: [String] = []
+        for (i, u) in urls.filter({ readable($0.pathExtension) }).prefix(maxFiles).enumerated() {
+            let text = viaText.contains(u.pathExtension.lowercased())
+            var name = u.lastPathComponent + (text ? ".txt" : "")
+            if FileManager.default.fileExists(atPath: inbox.appendingPathComponent(name).path) { name = "\(i + 1)-" + name }   // 다른 폴더의 같은 이름
+            let dst = inbox.appendingPathComponent(name)
+            if text {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/textutil")
+                p.arguments = ["-convert", "txt", "-output", dst.path, u.path]
+                p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+                guard (try? p.run()) != nil else { continue }
+                p.waitUntilExit()
+                if p.terminationStatus != 0 { continue }
+            } else if (try? FileManager.default.copyItem(at: u, to: dst)) == nil { continue }
+            names.append("inbox/" + name)
+        }
+        return names
+    }
+}

@@ -27,6 +27,7 @@ struct Settings: Codable {
     var launchAtLogin = false
     var axPrompted = false    // 손쉬운 사용 권한을 이미 한 번 물어봤는지
     var showInFullScreen = true
+    var lastVersion = ""      // 마지막으로 실행한 버전 (업데이트 뒤 새 기능 소개를 한 번 보여 주려고)
 
     static func load() -> Settings {
         // 파일에 없는 항목은 기본값으로 채움
@@ -243,6 +244,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var chatPlaced = false   // 한 번 자리 잡으면 사용자가 옮긴 자리 유지
     let updater = Updater()
     var settingsWindow: SettingsWindow?
+    var whatsNew: WhatsNewPanel?
     var statusItem: NSStatusItem?
 
     // 활발함: 쉬는 시간 배율 / 점프·탐험 비중 / 걷는 속도
@@ -341,8 +343,12 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         applySettings()
         if CommandLine.arguments.contains("--settings") { openSettings() }
         if CommandLine.arguments.contains("--guide") { openGuide() }
+        Reader.clear()   // 지난번에 읽으려고 복사해 둔 파일
+        // 업데이트하고 처음 켰으면 새 기능 소개 (새로 설치한 사람은 가이드 안내만)
+        if CommandLine.arguments.contains("--whats-new") || (!firstRun && WhatsNewPanel.due(since: settings.lastVersion)) { showWhatsNew() }
         // 처음 실행이면 가이드 위치를 알려 주고 설정 파일을 만들어 둠
-        if firstRun { say(line("firstRun"), 400); settings.save() }
+        if firstRun { say(line("firstRun"), 400) }
+        if firstRun || settings.lastVersion != appVersion { settings.lastVersion = appVersion; settings.save() }
 
         // 업데이트 확인: 시작 15초 뒤, 그 후 6시간마다
         updater.pet = self
@@ -398,6 +404,7 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         view.frame = NSRect(x: 0, y: 0, width: W, height: H)
         chat.title = ui("chatTitle")
         chat.input.placeholderString = ui("chatPlaceholder")
+        chat.relabel()
         if !settings.claudeReactions { mood = .idle }
         setupStatusItem()
         setLaunchAtLogin(settings.launchAtLogin)
@@ -436,12 +443,20 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
         add(ui("chat"), #selector(menuChat))
+        // 클립보드 정리: 요약 / 번역 / 다듬기 / 맞춤법
+        let clip = NSMenuItem(title: "📋 " + ui("clip"), action: nil, keyEquivalent: ""), sub = NSMenu()
+        for (i, k) in ChatPanel.clipKinds.enumerated() {
+            let it = NSMenuItem(title: ui("clip" + k), action: #selector(menuClip(_:)), keyEquivalent: ""); it.target = self; it.tag = i
+            sub.addItem(it)
+        }
+        clip.submenu = sub; menu.addItem(clip)
         add(ui("feed"), #selector(feed))
         add(ui("dance"), #selector(menuDance))
         add(ui("explore"), #selector(menuExplore))
         add(act == .sleep ? ui("wake") : ui("sleep"), #selector(menuSleep))
         menu.addItem(.separator())
         add("📖 " + ui("guide"), #selector(openGuide))
+        if WhatsNewPanel.slides() != nil { add("✨ " + ui("whatsNew"), #selector(showWhatsNew)) }
         add(ui("settings"), #selector(openSettingsMenu))
         add(ui("checkUpdates"), #selector(checkUpdates))
         let ver = NSMenuItem(title: ui("version").replacingOccurrences(of: "%@", with: appVersion), action: nil, keyEquivalent: "")
@@ -1356,22 +1371,31 @@ final class Pet: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSMenu.popUpContextMenu(buildMenu(), with: e, for: v)
     }
     @objc func menuChat() { openChat() }
+    @objc func menuClip(_ i: NSMenuItem) {
+        if chat.clip(ChatPanel.clipKinds[i.tag]) { openChat() } else { say(ui("clipEmpty"), 150) }
+    }
+
+    @objc func showWhatsNew() {
+        if whatsNew == nil { whatsNew = WhatsNewPanel() }
+        whatsNew?.present()
+    }
 
     // MARK: 파일 변환 (Converter.swift)
     func dropped(_ urls: [URL]) {
         guard let first = urls.first else { return }
-        let ts = Converter.targets(first.pathExtension)
-        if ts.isEmpty { say(ui("convertNone"), 150); return }
-        pick = Pick(urls: urls, exts: ts, since: t, chosen: nil, endAt: nil)
+        // 읽을 수 있는 파일이면 맨 앞에 '읽기' 팻말 (Reader.readSign), 뒤로 바꿀 형식들
+        let ts = Converter.targets(first.pathExtension), read = Reader.readable(first.pathExtension)
+        if ts.isEmpty && !read { say(ui("convertNone"), 150); return }
+        pick = Pick(urls: urls, exts: (read ? [Reader.readSign] : []) + ts, since: t, chosen: nil, endAt: nil)
         act = .present; actUntil = t + 60 * 20; walkTarget = nil; vx = 0; climb = nil; hangSeg = nil
-        say(ui("convertAsk"), 60 * 20)
+        say(ui(!read ? "convertAsk" : ts.isEmpty ? "readAsk" : "dropAsk"), 60 * 20)
     }
 
     func choose(_ i: Int) {
         guard var p = pick, p.endAt == nil, i < p.exts.count else { return }
         p.chosen = i; p.endAt = t; pick = p
         act = .idle; lookOverride = nil; squashUntil = t + 6
-        startConvert(p.urls, p.exts[i])
+        if p.exts[i] == Reader.readSign { bubbleUntil = 0; chat.read(p.urls); openChat() } else { startConvert(p.urls, p.exts[i]) }
     }
 
     func cancelPick() {
@@ -1626,11 +1650,14 @@ extension Pet {
             stick.lineWidth = 2 * S
             NSColor(calibratedRed: 0.55, green: 0.36, blue: 0.2, alpha: alpha).setStroke(); stick.stroke()
             let board = NSBezierPath(roundedRect: r, xRadius: 3 * S, yRadius: 3 * S)
-            (hover ? NSColor(calibratedRed: 1, green: 0.85, blue: 0.6, alpha: alpha) : NSColor.white.withAlphaComponent(alpha)).setFill(); board.fill()
+            // '읽기' 팻말은 연한 테라코타라 형식 팻말과 구별됨
+            let readSign = e == Reader.readSign
+            (hover ? NSColor(calibratedRed: 1, green: 0.85, blue: 0.6, alpha: alpha)
+                   : readSign ? NSColor(srgbRed: 0.98, green: 0.88, blue: 0.82, alpha: alpha) : NSColor.white.withAlphaComponent(alpha)).setFill(); board.fill()
             board.lineWidth = 1.5 * S
             NSColor(calibratedRed: 0.35, green: 0.22, blue: 0.12, alpha: alpha).setStroke(); board.stroke()
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11 * S * max(k, 0.3), weight: .heavy), .foregroundColor: NSColor.black.withAlphaComponent(alpha)]
-            let label = e.uppercased(), ls = label.size(withAttributes: attrs)
+            let label = readSign ? ui("signRead") : e.uppercased(), ls = label.size(withAttributes: attrs)
             label.draw(at: NSPoint(x: r.midX - ls.width / 2, y: r.midY - ls.height / 2), withAttributes: attrs)
             if p.endAt == nil { signRects.append(r) }
         }

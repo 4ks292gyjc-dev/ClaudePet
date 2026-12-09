@@ -9,9 +9,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -77,6 +79,7 @@ var (
 	chatBg      uintptr
 	chatField   uintptr
 	chatResults = make(chan string, 8)
+	chatCopy    bool // 지금 받는 답을 다 받으면 클립보드에 넣을지
 	setHwnd     uintptr
 	uiFont      uintptr
 	dpiK        = 1.0
@@ -107,12 +110,20 @@ func makeUIFont() {
 	if uiFont != 0 {
 		pDeleteObject.Call(uiFont)
 	}
-	face := map[string]string{"ko": "Malgun Gothic", "ja": "Yu Gothic UI"}[settings.Language]
-	if face == "" {
-		face = "Segoe UI"
+	uiFont = makeFont(15, 400, uiFace())
+}
+
+func uiFace() string {
+	if face := map[string]string{"ko": "Malgun Gothic", "ja": "Yu Gothic UI"}[settings.Language]; face != "" {
+		return face
 	}
-	px := -int(15 * dpiK)
-	uiFont, _, _ = pCreateFontW.Call(uintptr(px), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, ptr(u16(face)))
+	return "Segoe UI"
+}
+
+// px 는 96 DPI 기준 글자 높이
+func makeFont(px float64, weight int, face string) uintptr {
+	f, _, _ := pCreateFontW.Call(uintptr(-int(px*dpiK)), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, ptr(u16(face)))
+	return f
 }
 
 func child(class, text string, style uintptr, ex uintptr, x, y, w, h int, parent uintptr, id int) uintptr {
@@ -137,6 +148,7 @@ func run(openSettings bool) {
 	registerClass("ClaudePetChat", syscall.NewCallback(chatProc), 0, chatBg)
 	registerClass("ClaudePetSettings", syscall.NewCallback(settingsProc), 0, 6)
 	registerClass("ClaudePetGuide", syscall.NewCallback(guideProc), 0, 6)
+	registerClass("ClaudePetWhatsNew", syscall.NewCallback(whatsNewProc), 0, chatBg)
 
 	p := &Pet{dir: 1, speed: 60, lastTime: time.Now()}
 	pet = p
@@ -170,8 +182,16 @@ func run(openSettings bool) {
 		showSettings()
 	}
 	// 처음 실행이면 가이드 위치를 알려 주고 설정 파일을 만들어 둠
+	clearInbox() // 지난번에 읽으려고 복사해 둔 파일
+	// 업데이트하고 처음 켰으면 새 기능 소개 (새로 설치한 사람은 가이드 안내만)
+	if slices.Contains(os.Args[1:], "--whats-new") || (!firstRun && whatsNewDue(settings.LastVersion)) {
+		showWhatsNew()
+	}
 	if firstRun {
 		p.say(line("firstRun", ""), 400)
+	}
+	if firstRun || settings.LastVersion != version {
+		settings.LastVersion = version
 		settings.save()
 	}
 
@@ -350,6 +370,12 @@ func showMenu() {
 		pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
 	}
 	add(1, ui("chat"))
+	// 클립보드 정리: 요약 / 번역 / 다듬기 / 맞춤법
+	sub, _, _ := pCreatePopupMenu.Call()
+	for i, k := range clipKinds {
+		pAppendMenuW.Call(sub, MF_STRING, uintptr(21+i), ptr(u16(ui("clip"+k))))
+	}
+	pAppendMenuW.Call(m, 0x10, sub, ptr(u16("📋 "+ui("clip")))) // MF_POPUP (하위 메뉴는 m 과 함께 지워짐)
 	add(2, ui("feed"))
 	add(3, ui("dance"))
 	add(4, ui("explore"))
@@ -360,6 +386,9 @@ func showMenu() {
 	}
 	pAppendMenuW.Call(m, MF_SEPARATOR, 0, 0)
 	add(10, "📖 "+ui("guide"))
+	if whatsNewSlides() != nil {
+		add(11, "✨ "+ui("whatsNew"))
+	}
 	add(6, ui("settings"))
 	add(9, ui("checkUpdates"))
 	pAppendMenuW.Call(m, MF_STRING|1, 0, ptr(u16(strings.ReplaceAll(ui("version"), "%@", version)))) // MF_GRAYED
@@ -403,6 +432,10 @@ func showMenu() {
 		checkUpdate(true)
 	case 10:
 		showGuide()
+	case 11:
+		showWhatsNew()
+	case 21, 22, 23, 24:
+		p.clip(clipKinds[id-21])
 	}
 }
 
@@ -506,14 +539,23 @@ func sendChat() {
 		return
 	}
 	pSetWindowTextW.Call(chatIn, ptr(u16("")))
-	appendChat("› " + msg + "\r\n\r\n")
+	ask(msg, msg, false)
+}
+
+// shown: 대화 기록에 보일 내 말, prompt: Claude 에게 실제로 보낼 글, toClip: 답을 클립보드에 넣을지
+func ask(shown, prompt string, toClip bool) {
+	if chatBusy {
+		return
+	}
+	chatCopy = toClip
+	appendChat("› " + shown + "\r\n\r\n")
 	chatThink, _, _ = pGetWindowTextLengthW.Call(chatOut)
 	appendChat("● " + ui("chatThinking"))
 	chatBusy = true
 	pInvalidateRect.Call(chatBtn, 0, 1)
 	cont := chatStarted
 	go func() {
-		chatResults <- stripMarkdown(runClaude(msg, cont))
+		chatResults <- stripMarkdown(runClaude(prompt, cont))
 		pPostMessageW.Call(chatHwnd, WM_CHATDONE, 0, 0)
 	}()
 }
@@ -542,13 +584,16 @@ func runClaude(msg string, cont bool) string {
 	if cont {
 		args = append(args, "--continue")
 	}
-	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘만 둠. 다른 도구가 있으면 Bash curl 을 시도하다 막히거나 하위 에이전트를 띄워 느려짐.
+	// 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘, 놓은 파일을 읽을 Read 만 둠 (Read 는 작업 폴더인 펫 폴더 안만 묻지 않고 읽음).
+	// 다른 도구가 있으면 Bash curl 을 시도하다 막히거나 하위 에이전트를 띄워 느려짐.
 	// 빠르게: haiku 모델, MCP 서버·설정 안 불러옴. 답은 stream-json 으로 받아 써지는 대로 보여 줌.
-	args = append(args, msg, "--model", "haiku", "--strict-mcp-config", "--setting-sources", "", "--tools", "WebSearch,WebFetch",
+	// 메시지는 표준 입력으로 넘김 (명령줄 길이 제한 3만 자를 넘는 긴 글도 됨).
+	args = append(args, "--model", "haiku", "--strict-mcp-config", "--setting-sources", "", "--tools", "WebSearch,WebFetch,Read",
 		"--allowedTools", "WebSearch", "WebFetch", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
 		"--append-system-prompt", assistantPrompt)
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = petDir // 펫 대화는 이 폴더의 세션으로 분리
+	cmd.Stdin = strings.NewReader(msg)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	var errb bytes.Buffer
 	cmd.Stderr = &errb
@@ -615,6 +660,10 @@ func chatProc(hwnd, msg, wp, lp uintptr) uintptr {
 		for {
 			select {
 			case s := <-chatResults:
+				if chatCopy && s != "" && !strings.HasPrefix(s, "Couldn't run claude") && setClipboard(s) {
+					s += "\n\n✓ " + ui("clipCopied")
+				}
+				chatCopy = false
 				setReply(s + "\n\n")
 				chatStarted, chatBusy = true, false
 				pInvalidateRect.Call(chatBtn, 0, 1)

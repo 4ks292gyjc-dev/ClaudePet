@@ -1,7 +1,8 @@
 import AppKit
 
 // 펫 대화창: Claude 앱처럼 차분한 아이보리·테라코타 톤에 픽셀 펫 아바타. 라이트·다크 모드 따라감.
-// 메시지는 claude -p 로 보냄 (웹 검색·가져오기만 허용, 안내문은 lines.json 의 assistantPrompt).
+// 메시지는 claude -p 로 보냄 (웹 검색·가져오기, 펫 폴더 안 파일 읽기만 허용, 안내문은 lines.json 의 assistantPrompt).
+// 입력칸 위 칩: 클립보드 글을 요약·번역·다듬기·맞춤법 해서 결과를 다시 클립보드에 넣음.
 
 func dyn(_ light: UInt32, _ dark: UInt32) -> NSColor {
     func c(_ v: UInt32) -> NSColor { NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
@@ -73,6 +74,10 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
     private var streamed = ""
     private var empty: NSView?
     private var timer: Timer?
+    private let clipRow = NSStackView()
+    private var clipButtons: [NSButton] = []
+    private var copyResult = false   // 지금 받는 답을 다 받으면 클립보드에 넣을지
+    static let clipKinds = ["Summary", "Translate", "Polish", "Fix"]
 
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 380, height: 500),
@@ -83,7 +88,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         level = .floating
         isReleasedWhenClosed = false
         hidesOnDeactivate = false   // 다른 앱을 눌러도 사라졌다 나타나지 않게
-        minSize = NSSize(width: 320, height: 360)
+        minSize = NSSize(width: 360, height: 380)
         backgroundColor = Theme.bg
         build()
     }
@@ -122,8 +127,19 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         sendButton.contentTintColor = .white; sendButton.target = self; sendButton.action = #selector(send)
         box.addSubview(input); box.addSubview(sendDot); box.addSubview(sendButton)
 
-        for v in [header, sep, scroll, box, input, sendButton] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false }
-        for v in [header, sep, scroll, box] as [NSView] { root.addSubview(v) }
+        // 클립보드 칩 줄: 아이콘 + 네 가지 정리 (누르면 복사해 둔 글을 정리해서 다시 클립보드로)
+        let clipIcon = NSImageView(image: NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: ui("clip")) ?? NSImage())
+        clipIcon.contentTintColor = Theme.sub
+        clipIcon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
+        clipRow.addArrangedSubview(clipIcon)
+        for (i, k) in Self.clipKinds.enumerated() {
+            let (c, b) = chip(ui("clip" + k), #selector(clipChip(_:)), tag: i)
+            clipButtons.append(b); clipRow.addArrangedSubview(c)
+        }
+        clipRow.spacing = 6; clipRow.setCustomSpacing(8, after: clipIcon)
+
+        for v in [header, sep, scroll, clipRow, box, input, sendButton] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false }
+        for v in [header, sep, scroll, clipRow, box] as [NSView] { root.addSubview(v) }
         NSLayoutConstraint.activate([
             avatar.widthAnchor.constraint(equalToConstant: 30), avatar.heightAnchor.constraint(equalToConstant: 22),
             header.topAnchor.constraint(equalTo: root.topAnchor, constant: 30),
@@ -133,7 +149,9 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
             sep.heightAnchor.constraint(equalToConstant: 1),
             scroll.topAnchor.constraint(equalTo: sep.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: box.topAnchor, constant: -10),
+            scroll.bottomAnchor.constraint(equalTo: clipRow.topAnchor, constant: -10),
+            clipRow.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            clipRow.bottomAnchor.constraint(equalTo: box.topAnchor, constant: -8),
             doc.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             doc.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
             doc.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
@@ -164,20 +182,7 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         let hint = NSTextField(wrappingLabelWithString: ui("chatHint")); hint.font = .systemFont(ofSize: 12); hint.textColor = Theme.sub
         hint.alignment = .center
         var views: [NSView] = [pet, hello, hint]
-        for key in ["chatSuggest1", "chatSuggest2", "chatSuggest3"] {
-            let b = NSButton(title: ui(key), target: self, action: #selector(suggest(_:)))
-            b.isBordered = false
-            b.attributedTitle = NSAttributedString(string: ui(key), attributes: [.foregroundColor: Theme.text, .font: NSFont.systemFont(ofSize: 12)])
-            b.translatesAutoresizingMaskIntoConstraints = false
-            let chip = Fill(Theme.field, border: Theme.line, radius: 13)
-            chip.addSubview(b)
-            NSLayoutConstraint.activate([
-                chip.heightAnchor.constraint(equalToConstant: 26),
-                b.leadingAnchor.constraint(equalTo: chip.leadingAnchor, constant: 12), b.trailingAnchor.constraint(equalTo: chip.trailingAnchor, constant: -12),
-                b.centerYAnchor.constraint(equalTo: chip.centerYAnchor),
-            ])
-            views.append(chip)
-        }
+        for key in ["chatSuggest1", "chatSuggest2", "chatSuggest3"] { views.append(chip(ui(key), #selector(suggest(_:))).0) }
         let v = NSStackView(views: views); v.orientation = .vertical; v.spacing = 10; v.alignment = .centerX
         v.setCustomSpacing(16, after: hint)
         v.translatesAutoresizingMaskIntoConstraints = false
@@ -189,7 +194,57 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         list.edgeInsets.top = 40
     }
 
+    // 칩: 흰 바탕에 연한 테두리의 알약 버튼 (예시 질문, 클립보드 정리)
+    private func chip(_ title: String, _ action: Selector, tag: Int = 0) -> (NSView, NSButton) {
+        let b = NSButton(title: title, target: self, action: action)
+        b.isBordered = false; b.tag = tag
+        b.attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: Theme.text, .font: NSFont.systemFont(ofSize: 12)])
+        b.translatesAutoresizingMaskIntoConstraints = false
+        let c = Fill(Theme.field, border: Theme.line, radius: 13)
+        c.addSubview(b)
+        NSLayoutConstraint.activate([
+            c.heightAnchor.constraint(equalToConstant: 26),
+            b.leadingAnchor.constraint(equalTo: c.leadingAnchor, constant: 12), b.trailingAnchor.constraint(equalTo: c.trailingAnchor, constant: -12),
+            b.centerYAnchor.constraint(equalTo: c.centerYAnchor),
+        ])
+        return (c, b)
+    }
+
+    // 언어를 바꾸면 칩 글자도 바꿈
+    func relabel() {
+        for (b, k) in zip(clipButtons, Self.clipKinds) {
+            b.title = ui("clip" + k)
+            b.attributedTitle = NSAttributedString(string: b.title, attributes: [.foregroundColor: Theme.text, .font: NSFont.systemFont(ofSize: 12)])
+        }
+    }
+
     @objc private func suggest(_ b: NSButton) { input.stringValue = b.title; send() }
+    @objc private func clipChip(_ b: NSButton) { if !clip(Self.clipKinds[b.tag]) { status.stringValue = ui("clipEmpty") } }
+
+    // 클립보드 글 정리. 글이 없으면 false (부른 쪽이 알려 줌)
+    func clip(_ kind: String) -> Bool {
+        guard var text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
+        if busy { return true }
+        text = String(text.prefix(30_000))   // shortcut: 아주 긴 글은 앞 3만 자만, 필요하면 나눠 보내기로
+        let preview = text.count > 60 ? text.prefix(60) + "…" : Substring(text)
+        ask(shown: ui("clip" + kind) + "\n“" + preview.replacingOccurrences(of: "\n", with: " ") + "”",
+            prompt: ui("clipPrompt" + kind) + "\n\n---\n" + text + "\n---", copy: true)
+        return true
+    }
+
+    // 펫에 놓은 파일 읽기: 펫 폴더 inbox 로 옮겨 두고 (Claude 는 그 폴더 안만 읽을 수 있음) 요약을 부탁
+    func read(_ urls: [URL]) {
+        guard !busy else { return }
+        DispatchQueue.global().async {
+            let names = Reader.stage(urls)
+            DispatchQueue.main.async {
+                guard !names.isEmpty else { return }
+                let shown = urls.prefix(Reader.maxFiles).map(\.lastPathComponent).joined(separator: ", ")
+                self.ask(shown: ui("readShown").replacingOccurrences(of: "%@", with: shown) + (urls.count > Reader.maxFiles ? "\n" + ui("readTooMany") : ""),
+                         prompt: ui("readPrompt").replacingOccurrences(of: "%@", with: names.joined(separator: ", ")), copy: false)
+            }
+        }
+    }
 
     func controlTextDidChange(_ n: Notification) { updateState() }
 
@@ -245,25 +300,48 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
         DispatchQueue.main.async { self.scroll.documentView?.scroll(NSPoint(x: 0, y: self.scroll.documentView?.bounds.height ?? 0)) }
     }
 
+    // 답 밑의 작은 테라코타 안내 (예: 클립보드에 넣었음)
+    private func addNote(_ text: String) {
+        let l = NSTextField(labelWithString: text); l.font = .systemFont(ofSize: 11.5); l.textColor = Theme.accent
+        l.translatesAutoresizingMaskIntoConstraints = false
+        let row = NSView(); row.translatesAutoresizingMaskIntoConstraints = false; row.addSubview(l)
+        NSLayoutConstraint.activate([
+            l.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 30), l.trailingAnchor.constraint(lessThanOrEqualTo: row.trailingAnchor),
+            l.topAnchor.constraint(equalTo: row.topAnchor), l.bottomAnchor.constraint(equalTo: row.bottomAnchor),
+        ])
+        list.addArrangedSubview(row)
+        list.setCustomSpacing(6, after: list.arrangedSubviews[list.arrangedSubviews.count - 2])
+        row.widthAnchor.constraint(equalTo: list.widthAnchor, constant: -36).isActive = true
+        DispatchQueue.main.async { self.scroll.documentView?.scroll(NSPoint(x: 0, y: self.scroll.documentView?.bounds.height ?? 0)) }
+    }
+
     @objc func send() {
         let msg = input.stringValue.trimmingCharacters(in: .whitespaces)
         guard !msg.isEmpty, !busy else { return }
         input.stringValue = ""
-        addMessage(msg, mine: true)
+        ask(shown: msg, prompt: msg, copy: false)
+    }
+
+    // shown: 내 말풍선에 보일 글, prompt: Claude 에게 실제로 보낼 글
+    func ask(shown: String, prompt: String, copy: Bool) {
+        guard !busy else { return }
+        copyResult = copy
+        addMessage(shown, mine: true)
         addMessage("", mine: false)   // 생각 중 표시 (펫이 통통 + 점)
         busy = true
         let p = Process()
-        // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 $1 로 넘겨 셸 해석을 피함.
-        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘만 둠 (안내문은 lines.json 의 assistantPrompt).
+        // GUI 앱은 PATH 가 비어 있어 로그인 셸로 claude 를 찾음. 메시지는 표준 입력으로 넘김 (셸 해석 없고 긴 글도 됨).
+        // 날씨·뉴스 같은 일반 질문도 답하도록 웹 도구 둘, 놓은 파일을 읽을 Read 만 둠 (안내문은 lines.json 의 assistantPrompt).
+        // Read 는 작업 폴더(펫 폴더) 안만 묻지 않고 읽고, 밖은 권한이 없어 막힘.
         // 다른 도구가 있으면 Bash curl 을 시도하다 막히거나, 하위 에이전트를 띄워 7초쯤 더 걸렸음.
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
         // 빠르게: 가벼운 haiku 모델, MCP 서버·설정·플러그인 안 불러옴 (시작만 3초 넘게 걸렸음).
         // 답은 stream-json 으로 받아 써지는 대로 보여 줌.
-        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")\"$1\" --model haiku --strict-mcp-config --setting-sources '' --tools WebSearch,WebFetch --allowedTools WebSearch WebFetch --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$2\"",
-                       "zsh", msg, langData["assistantPrompt"] as? String ?? ""]
+        p.arguments = ["-lc", "claude -p \(started ? "--continue " : "")--model haiku --strict-mcp-config --setting-sources '' --tools WebSearch,WebFetch,Read --allowedTools WebSearch WebFetch --output-format stream-json --include-partial-messages --verbose --append-system-prompt \"$1\"",
+                       "zsh", langData["assistantPrompt"] as? String ?? ""]
         p.currentDirectoryURL = petDir
-        let out = Pipe(), err = Pipe()
-        p.standardOutput = out; p.standardError = err
+        let out = Pipe(), err = Pipe(), inp = Pipe()
+        p.standardOutput = out; p.standardError = err; p.standardInput = inp
         var buf = Data(), result: String?
         streamed = ""
         out.fileHandleForReading.readabilityHandler = { [weak self] h in
@@ -291,7 +369,9 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
                 self.finish(text.isEmpty ? e.trimmingCharacters(in: .whitespacesAndNewlines) : text)
             }
         }
-        do { try p.run() } catch { finish("Couldn't run claude: \(error)") }
+        do { try p.run() } catch { finish("Couldn't run claude: \(error)"); return }
+        // 긴 글은 파이프가 찰 때까지 막힐 수 있어 메인 스레드 밖에서 씀
+        DispatchQueue.global().async { inp.fileHandleForWriting.write(Data(prompt.utf8)); try? inp.fileHandleForWriting.close() }
     }
 
     private func grow(_ t: String) {
@@ -317,7 +397,14 @@ final class ChatPanel: NSPanel, NSTextFieldDelegate {
             r.attributedStringValue = md
         }
         thinkingRow = nil; reply = nil
+        let copied = copyResult && !text.isEmpty && !text.hasPrefix("Couldn't run claude")
+        if copied {
+            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+            addNote("✓ " + ui("clipCopied"))
+        }
+        copyResult = false
         started = true; busy = false
+        if copied { status.stringValue = ui("clipCopied") }
         makeFirstResponder(input)
     }
 }

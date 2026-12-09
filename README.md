@@ -5,6 +5,10 @@ climbs their sides, reacts to your cursor, apps and typing, and reacts when Clau
 thinking, waiting for you, or done. Click it to chat with Claude: ask it anything, weather and news included.
 Drop a file on it to convert it (images ↔ pdf, video → mp3/gif, documents → pdf; video needs ffmpeg,
 documents need LibreOffice).
+For work: **Tidy clipboard** (menu, or the chips under the chat box on Mac) summarizes, translates, polishes or
+spell-checks the text you copied and puts the result back on the clipboard. Drop a PDF, image or text/csv file
+(Word files too on Mac) and tap the **READ** sign to get a summary and ask about it in chat.
+After an update, a short "What's new" slideshow opens once (slides are `whatsNew` in `lines.json`).
 
 ## Install
 

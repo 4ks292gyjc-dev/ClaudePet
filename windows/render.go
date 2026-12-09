@@ -326,6 +326,9 @@ func (p *Pet) drawSigns(cx, top float64) {
 			s.fill(sx+(hx-sx)*st-p.S, sy+(hy-sy)*st, 2*p.S, 2*p.S, 0xFF8C5C33)
 		}
 		fill := uint32(white)
+		if e == readSign { // '읽기' 팻말은 연한 테라코타라 형식 팻말과 구별됨
+			fill = 0xFFFAE0D1
+		}
 		if hover {
 			fill = 0xFFFFD99A
 		}
@@ -333,6 +336,9 @@ func (p *Pet) drawSigns(cx, top float64) {
 		s.fill(rx, ry, rw, rh, 0xFF59381F)
 		s.fill(rx+bd, ry+bd, rw-2*bd, rh-2*bd, fill)
 		label := strings.ToUpper(e)
+		if e == readSign {
+			label = ui("signRead")
+		}
 		tw, th := textSize(s.dc, label)
 		pSetBkMode.Call(s.dc, 1)
 		pSetTextColor.Call(s.dc, 0)

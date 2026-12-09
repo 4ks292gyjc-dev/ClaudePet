@@ -45,6 +45,7 @@ type Settings struct {
 	ClaudeReactions  bool    `json:"claudeReactions"`
 	LaunchAtLogin    bool    `json:"launchAtLogin"`
 	ShowInFullScreen bool    `json:"showInFullScreen"`
+	LastVersion      string  `json:"lastVersion"` // 마지막으로 실행한 버전 (업데이트 뒤 새 기능 소개를 한 번 보여 주려고)
 }
 
 var firstRun = func() bool { _, err := os.Stat(settingsFile); return os.IsNotExist(err) }()
@@ -90,10 +91,21 @@ type guideSection struct {
 	} `json:"items"`
 }
 
+// 새 기능 소개 한 장 (whatsnew.go)
+type slide struct {
+	Icon  string `json:"icon"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
 type langPack struct {
 	Lines map[string][]string `json:"lines"`
 	UI    map[string]string   `json:"ui"`
 	Guide []guideSection      `json:"guide"`
+	WhatsNew struct {
+		Version string `json:"version"`
+		Slides  []slide `json:"slides"`
+	} `json:"whatsNew"`
 }
 
 var languages [][2]string
